@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>سما AI — مدارس سماء عدن الأهلية النموذجية | المنهج اليمني</title>
+  <meta name="theme-color" content="#0B63B8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="سما AI" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="assets/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="ambient-bg"><div class="ambient-grid"></div></div>
+
+  <div class="sama-shell" id="samaShell">
+    <!-- RIGHT SIDEBAR (Gemini-style Conversations + Gems) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-identity">
+          <div class="school-logo-mini">
+            <img src="assets/school-logo.png" alt="شعار مدارس سماء عدن الأهلية النموذجية" />
+          </div>
+          <div>
+            <h1 class="brand-name">سما AI</h1>
+            <p class="brand-tag">مدارس سماء عدن الأهلية النموذجية</p>
+          </div>
+        </div>
+        <button class="icon-btn" id="collapseSidebarBtn" title="إخفاء القائمة" style="padding:6px 9px;">✕</button>
+      </div>
+
+      <button class="new-chat-btn" id="newChatBtn">
+        <span>✨</span>
+        <span>محادثة جديدة</span>
+      </button>
+
+      <div class="sidebar-section-title">
+        <span>💬 المحادثات الأخيرة</span>
+        <span id="chatCountBadge">0</span>
+      </div>
+      <div class="chats-list" id="chatsList"></div>
+
+      <div class="sidebar-section-title">
+        <span>💎 أدوات سما AI (الاستوديوهات)</span>
+      </div>
+      <div class="gems-list">
+        <button class="gem-btn" data-open-canvas="lesson-planner"><span class="gem-icon">📋</span>تحضير وتخطيط الدروس (Word)</button>
+        <button class="gem-btn" data-open-canvas="animated-pptx"><span class="gem-icon">📊</span>العروض المتحركة (PPTX)</button>
+        <button class="gem-btn" data-open-canvas="interactive-activities"><span class="gem-icon">🎮</span>الألعاب الصفية (HTML5)</button>
+        <button class="gem-btn" data-open-canvas="educational-visuals"><span class="gem-icon">🎨</span>الصور والإنفوجرافيك</button>
+        <button class="gem-btn" data-open-canvas="voice-and-songs"><span class="gem-icon">🎙️</span>الصوتيات والأناشيد والقصص</button>
+        <button class="gem-btn" data-open-canvas="video-montage"><span class="gem-icon">🎬</span>مونتاج الفيديو (8 أساليب)</button>
+        <button class="gem-btn" data-open-canvas="assessment-and-curriculum"><span class="gem-icon">📝</span>تحليل المنهج والاختبارات</button>
+        <button class="gem-btn" data-open-canvas="library"><span class="gem-icon">📂</span>مكتبة المخرجات والكتب</button>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="server-pill">
+          <span class="dot" id="serverDot"></span>
+          <span id="serverText">جاري فحص الخادم المحلي...</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER GEMINI-STYLE CHAT STAGE -->
+    <main class="chat-main">
+      <header class="topbar">
+        <div class="topbar-right">
+          <button class="icon-btn" id="toggleSidebarBtn" title="القائمة والمحادثات">☰</button>
+          <div class="model-pill">
+            <img src="assets/school-logo.png" alt="سما AI" class="school-pill-dot" />
+            <span>سما AI</span>
+            <span style="font-size:0.74rem;color:var(--gold);font-weight:700;">مدارس سماء عدن الأهلية النموذجية</span>
+          </div>
+        </div>
+        <div class="topbar-left">
+          <button class="icon-btn" id="openMobileAppBtn" title="تحميل تطبيق الجوال لأندرويد APK وآيفون iOS" style="border-color:rgba(247,148,29,0.55);">📱 تطبيق الجوال</button>
+          <button class="icon-btn" id="openAiSettingsBtn" title="إعدادات الذكاء الاصطناعي ومفاتيح API">⚙️ الذكاء الاصطناعي</button>
+          <button class="icon-btn" id="toggleContextBtn">📚 بيانات الدرس</button>
+          <button class="icon-btn" id="toggleThemeBtn" title="تبديل المظهر الفاتح/الداكن">☀️ / 🌙</button>
+          <button class="icon-btn" id="toggleSmartboardBtn" title="وضع السبورة الذكية">🖥️ السبورة</button>
+        </div>
+      </header>
+
+      <!-- Collapsible Lesson Profile Drawer -->
+      <section class="context-drawer" id="contextDrawer">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
+          <strong style="color:var(--cyan);font-size:0.9rem;">📚 بطاقة الدرس الحالية (تستخدمها سما AI تلقائياً في المحادثة والتصدير)</strong>
+          <select id="samplePresetSelect" class="icon-btn" style="padding:5px 10px;">
+            <option value="">✨ اختر نموذج درس جاهز من المنهج اليمني...</option>
+          </select>
+        </div>
+        <div class="ctx-grid">
+          <div class="ctx-field">
+            <label>المدرسة</label>
+            <input id="ctxSchool" type="text" value="مدارس سماء عدن الأهلية النموذجية" />
+          </div>
+          <div class="ctx-field">
+            <label>المرحلة العمرية</label>
+            <select id="ctxStage">
+              <option value="kg">رياض الأطفال (4–6 سنوات)</option>
+              <option value="lower">الصفوف الأولية (1–3 أساسي)</option>
+              <option value="upper" selected>الصفوف العليا (4–6 أساسي)</option>
+              <option value="prep">المرحلة الإعدادية (7–9 أساسي)</option>
+              <option value="secondary">المرحلة الثانوية (10–12 ثانوي)</option>
+            </select>
+          </div>
+          <div class="ctx-field">
+            <label>الصف الدراسي</label>
+            <input id="ctxGrade" type="text" value="الصف الخامس الأساسي" />
+          </div>
+          <div class="ctx-field">
+            <label>المادة</label>
+            <select id="ctxSubject">
+              <option value="العلوم">العلوم</option>
+              <option value="اللغة العربية">اللغة العربية</option>
+              <option value="التربية الإسلامية">التربية الإسلامية</option>
+              <option value="الرياضيات">الرياضيات</option>
+              <option value="الدراسات الاجتماعية">الدراسات الاجتماعية</option>
+              <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
+              <option value="الحاسوب والتقنية">الحاسوب والتقنية</option>
+            </select>
+          </div>
+          <div class="ctx-field">
+            <label>الوحدة</label>
+            <input id="ctxUnit" type="text" value="الوحدة الثانية: الماء والبيئة" />
+          </div>
+          <div class="ctx-field">
+            <label>عنوان الدرس</label>
+            <input id="ctxLesson" type="text" value="دورة الماء في الطبيعة" />
+          </div>
+          <div class="ctx-field">
+            <label>الزمن (دقيقة)</label>
+            <input id="ctxDuration" type="number" value="45" min="20" max="90" />
+          </div>
+          <div class="ctx-field">
+            <label>الربط ببيئة عدن واليمن</label>
+            <input id="ctxAdenContext" type="text" value="بحر عدن، صهاريج الطويلة، وجبل شمسان" />
+          </div>
+          <div class="ctx-field span-2">
+            <label>محتوى ومفاهيم الدرس (سطر لكل مفهوم)</label>
+            <textarea id="ctxContent" rows="2">التبخر: تحول مياه بحر عدن إلى بخار ماء بفعل حرارة الشمس.
+التكاثف: صعود البخار وبرودته في الطبقات العليا ليكوّن السحب فوق جبل شمسان.
+الهطول: تساقط الأمطار وامتلاء صهاريج عدن والمياه الجوفية.
+أهمية ترشيد استهلاك الماء والمحافظة على مصادره.</textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scrollable Conversation Area -->
+      <div class="chat-scroll" id="chatScroll">
+        <div class="chat-container" id="chatContainer"></div>
+      </div>
+
+      <!-- Floating 3D Gemini Prompt Composer -->
+      <div class="composer-area">
+        <div class="composer-wrap">
+          <div class="mode-pills" id="modePills">
+            <button class="mode-pill active" data-mode="auto">✨ ذكي تلقائي</button>
+            <button class="mode-pill" data-mode="bundle">⚡ حزمة درس كاملة</button>
+            <button class="mode-pill" data-mode="lesson-planner">📋 تحضير Word</button>
+            <button class="mode-pill" data-mode="animated-pptx">📊 عرض PPTX متحرك</button>
+            <button class="mode-pill" data-mode="interactive-activities">🎮 لعبة صفية</button>
+            <button class="mode-pill" data-mode="educational-visuals">🎨 إنفوجرافيك</button>
+            <button class="mode-pill" data-mode="voice-and-songs">🎙️ صوت ونشيد</button>
+            <button class="mode-pill" data-mode="video-montage">🎬 فيديو تعليمي</button>
+            <button class="mode-pill" data-mode="assessment-and-curriculum">📝 اختبار وتقويم</button>
+          </div>
+
+          <div class="composer-box-3d">
+            <textarea id="composerInput" class="composer-input" rows="1" placeholder="تحدث مع سما AI... مثلاً: حضّري لي درس دورة الماء للصف الخامس مع عرض PPTX متحرك ولعبة عجلة الحظ"></textarea>
+            <div class="composer-toolbar">
+              <div class="composer-left-tools">
+                <label class="icon-btn" style="padding:6px 10px;cursor:pointer;" title="إرفاق نص درس أو ملف مرجعي">
+                  📎 إرفاق درس
+                  <input type="file" id="attachLessonFile" accept=".txt,.md,.json" style="display:none;" />
+                </label>
+                <button class="icon-btn" id="voiceInputBtn" style="padding:6px 10px;" title="الإملاء الصوتي بالعربية">🎤 صوت</button>
+                <button class="icon-btn" id="openAntigravityBridgeBtn" style="padding:6px 10px;" title="نسخ أمر لإضافة Antigravity">🤖 أمر Antigravity</button>
+              </div>
+              <button class="send-btn-3d" id="sendBtn">
+                <span>إرسال إلى سما AI</span>
+                <span>✦</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- LEFT CANVAS DRAWER (Like Gemini Canvas for Live Previews & Exports) -->
+    <aside class="canvas-panel" id="canvasPanel">
+      <div class="canvas-header">
+        <h2 id="canvasTitle"><span>✦</span> مساحة العرض التفاعلية — سما AI</h2>
+        <button class="icon-btn" id="closeCanvasBtn" style="padding:5px 10px;">✕ إغلاق</button>
+      </div>
+      <div class="canvas-body" id="canvasBody"></div>
+    </aside>
+  </div>
+
+  <!-- 3D AI Provider Settings Modal (BYOK / Free Open-Source Models / Local Ollama / Built-in Fallback) -->
+  <div class="modal-backdrop" id="aiSettingsModal" style="display:none;">
+    <div class="modal-card-3d">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h2 style="margin:0;font-size:1.15rem;color:var(--cyan);">⚙️ إعدادات الذكاء الاصطناعي — سما AI</h2>
+        <button class="icon-btn" id="closeAiSettingsBtn" style="padding:5px 10px;">✕</button>
+      </div>
+      <p style="font-size:0.83rem;color:var(--text-muted);margin:0 0 12px;">
+        يُحفظ مفتاحك بأمان في متصفحك المحلي فقط (<code>localStorage</code>) ولا يُرفع أبداً إلى GitHub. في حال عدم إدخال مفتاح أو انتهاء الحصة المجانية، تعمل <strong>سما AI</strong> تلقائياً بمحركها المدمج دون توقف.
+      </p>
+      <div class="ctx-grid" style="grid-template-columns:1fr;">
+        <div class="ctx-field">
+          <label>مزوّد الذكاء الاصطناعي</label>
+          <select id="aiProviderSelect">
+            <option value="builtin">✦ المحرك المدمج الدائم (مجاني — يعمل دون مفتاح ودون إنترنت)</option>
+            <option value="openrouter">🌐 OpenRouter — نماذج مفتوحة المصدر مجانية (Llama / Gemma / Qwen)</option>
+            <option value="gemini">✨ Google Gemini API — مجاني من Google AI Studio</option>
+            <option value="groq">⚡ Groq — نماذج Llama مفتوحة المصدر فائقة السرعة</option>
+            <option value="ollama">🖥️ Ollama / خادم محلي مفتوح المصدر (بدون مفتاح)</option>
+          </select>
+        </div>
+        <div class="ctx-field" id="aiKeyWrap">
+          <label>مفتاح API الخاص بك (اختياري — يُحفظ محلياً فقط)</label>
+          <input id="aiApiKeyInput" type="password" dir="ltr" placeholder="أدخل مفتاحك المجاني هنا..." />
+        </div>
+        <div class="ctx-field" id="aiModelWrap">
+          <label>اسم النموذج (Model ID)</label>
+          <input id="aiModelInput" type="text" dir="ltr" value="meta-llama/llama-3.3-70b-instruct:free" />
+        </div>
+        <div class="ctx-field" id="aiEndpointWrap" style="display:none;">
+          <label>رابط الخادم المحلي (OpenAI-Compatible Endpoint)</label>
+          <input id="aiEndpointInput" type="text" dir="ltr" value="http://localhost:11434/v1/chat/completions" />
+        </div>
+      </div>
+      <div id="aiProviderHelp" style="font-size:0.79rem;color:var(--sky-light);background:var(--bg-glass);padding:9px 12px;border-radius:10px;margin-top:10px;border:1px solid var(--border-subtle);"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
+        <button class="btn btn-ghost" id="resetAiSettingsBtn">إعادة للمحرك المدمج</button>
+        <button class="btn btn-primary" id="saveAiSettingsBtn">💾 حفظ الإعدادات</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile App Download Modal (Android APK + iOS Home Screen PWA) -->
+  <div class="modal-backdrop" id="mobileAppModal" style="display:none;">
+    <div class="modal-card-3d">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h2 style="margin:0;font-size:1.15rem;color:var(--cyan);">📱 تحميل تطبيق سما AI للجوال (Android &amp; iOS)</h2>
+        <button class="icon-btn" id="closeMobileAppBtn" style="padding:5px 10px;">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="artifact-card-3d" style="margin:0;">
+          <div class="artifact-head">
+            <div class="artifact-title">🤖 نظام أندرويد (Android APK)</div>
+            <span class="artifact-badge">تطبيق مستقل</span>
+          </div>
+          <p class="artifact-desc">حمّل ملف <strong>Sama-AI-Aden.apk</strong> الرسمي وثبّته مباشرة على جوالك الأندرويد ليعمل بشعار مدارس سماء عدن ودون إنترنت.</p>
+          <div class="artifact-actions">
+            <a class="btn btn-gold" href="https://github.com/jalsydy214-sys/sama-ai-aden/releases/latest/download/Sama-AI-Aden.apk" target="_blank" rel="noopener">📥 تحميل ملف APK مباشر</a>
+            <button class="btn btn-primary" id="installPwaBtn" style="display:none;">⚡ تثبيت فوري كتطبيق</button>
+          </div>
+        </div>
+
+        <div class="artifact-card-3d" style="margin:0;">
+          <div class="artifact-head">
+            <div class="artifact-title">🍎 نظام آيفون وآيباد (iOS)</div>
+            <span class="artifact-badge">تثبيت رسمي Safari</span>
+          </div>
+          <p class="artifact-desc">لتثبيت <strong>سما AI</strong> كتطبيق شاشة كاملة على iPhone / iPad بأيقونة المدرسة وعمل دون إنترنت (لا يقبل iOS ملفات APK):</p>
+          <ol style="margin:4px 0 0;padding-right:18px;font-size:0.83rem;color:var(--text-main);line-height:1.7;">
+            <li>افتح رابط <strong>سما AI</strong> في متصفح <strong>Safari</strong>.</li>
+            <li>اضغط على زر <strong>المشاركة (⬆️ Share)</strong> في أسفل الشاشة.</li>
+            <li>اختر <strong>«إضافة إلى الشاشة الرئيسية» (Add to Home Screen)</strong> ثم <strong>إضافة</strong>.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="zip_builder.js"></script>
+  <script src="generators.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
