@@ -1,38 +1,60 @@
 /**
- * سما AI (Sama AI) — Gemini-style 3D Conversational Teacher Assistant Controller
- * Features: Multi-conversation history, Arabic NLP intent parser, inline 3D artifact cards,
- * Gemini Canvas side drawer for all 7 studios, real DOCX/PPTX/HTML/PNG/WebM exporters.
+ * سما AI (Sama AI) — Universal Omni-Platform Controller
+ * Runs seamlessly on Web/PWA, Capacitor (Android & iOS), and Electron (Windows/macOS/Linux).
+ * Includes: 4-Tab Architecture, Smart 7-Model Auto-Router, Offline IndexedDB Library,
+ * Studio Hub, JSON Backup/Restore, Drag & Drop, Keyboard Shortcuts, and Native Bridges.
  */
 (function () {
   const G = window.TeacherGenerators;
   const XML = window.OpenXmlBuilder;
+  const Native = window.SamaNative || {
+    getPlatform: () => 'web',
+    setStatusBarTheme: () => {},
+    hapticTap: () => {},
+    shareText: async () => ({ ok: false }),
+    saveNativeFile: async () => ({ ok: false }),
+    initKeyboardAndViewport: () => {},
+    initBackButton: () => {},
+    notify: async () => ({ ok: false })
+  };
+  const LibDB = window.SamaLibraryDB;
 
   const STORAGE_CHATS = 'sama_ai_conversations_v1';
   const STORAGE_CTX = 'sama_ai_ctx_v1';
   const STORAGE_AI = 'sama_ai_provider_v1';
+  const STORAGE_THEME = 'sama_ai_theme_v2';
+  const STORAGE_FONT = 'sama_ai_fontsize_v1';
 
-  const EXPLABS_MODELS = ['gemini-4-argon', 'gpt-6.2-sol', 'gemini-3.8-flash', 'gpt-6-luna', 'claude-opus-5.5', 'kimi-k3.1-pro', 'minimax-m3-batch'];
-  const MODEL_COOLDOWN_MS = 180000; // 3-minute cooldown for failed/busy models
+  const EXPLABS_MODELS = [
+    'gemini-4-argon',
+    'gpt-6.2-sol',
+    'gemini-3.8-flash',
+    'gpt-6-luna',
+    'claude-opus-5.5',
+    'kimi-k3.1-pro',
+    'minimax-m3-batch'
+  ];
+  const MODEL_COOLDOWN_MS = 180000;
   const modelCooldownUntil = {};
 
   const PROVIDER_DEFAULTS = {
+    builtin: {
+      model: '',
+      endpoint: '',
+      needsKey: false,
+      help: 'يعمل المحرك المدمج محلياً ودون إنترنت أو مفتاح API ولا يتوقف أبداً — مثالي للاستخدام اليومي داخل الصف.'
+    },
     explabs: {
       model: 'auto-smart',
       endpoint: 'https://api.experientiallabs.ai/v1/chat/completions',
       needsKey: true,
       help: 'الوضع الذكي التلقائي عبر Experiential Labs: تختار سما AI أفضل نموذج من بين الـ 7 نماذج حسب نوع طلبك، وتنتقل خلال ثوانٍ للنموذج التالي عند توقف أي نموذج.'
     },
-    builtin: {
-      model: '',
-      endpoint: '',
-      needsKey: false,
-      help: 'يعمل المحرك المدمج محلياً ودون إنترنت أو مفاتيح API ولا يتوقف أبداً — مثالي للاستخدام اليومي داخل الصف.'
-    },
     openrouter: {
       model: 'meta-llama/llama-3.3-70b-instruct:free',
       endpoint: 'https://openrouter.ai/api/v1/chat/completions',
       needsKey: true,
-      help: 'احصل على مفتاح مجاني من openrouter.ai/keys لتشغيل نماذج مفتوحة المصدر مجانية مثل Llama 3.3 وGemma 3 وQwen.'
+      help: 'احصل على مفتاح مجاني من openrouter.ai/keys لتشغيل نماذج مفتوحة المصدر مثل Llama 3.3 وGemma 3 وQwen.'
     },
     gemini: {
       model: 'gemini-2.5-flash',
@@ -44,18 +66,177 @@
       model: 'llama-3.3-70b-versatile',
       endpoint: 'https://api.groq.com/openai/v1/chat/completions',
       needsKey: true,
-      help: 'احصل على مفتاح Groq المجاني من console.groq.com/keys لتشغيل نماذج Llama مفتوحة المصدر بسرعة فائقة.'
+      help: 'احصل على مفتاح Groq المجاني من console.groq.com/keys لتشغيل نماذج Llama بسرعة فائقة.'
     },
     ollama: {
       model: 'qwen2.5:7b',
       endpoint: 'http://localhost:11434/v1/chat/completions',
       needsKey: false,
-      help: 'اتصل بخادم Ollama أو LM Studio المحلي على جهاز المدرسة — مفتوح المصدر ومجاني 100% دون أي مفتاح.'
+      help: 'اتصل بخادم Ollama أو LM Studio المحلي على جهاز المدرسة — مفتوح المصدر ومجاني دون مفتاح.'
     }
   };
 
-  let aiConfig = { provider: 'builtin', apiKey: '', model: '', endpoint: '' };
+  // Unified Lucide-style 1.5px Stroke SVG Icons
+  const SVG_ICONS = {
+    layers: '<svg class="icon-svg sm" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>',
+    fileText: '<svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h8"/><path d="M8 17h6"/></svg>',
+    presentation: '<svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M2 3h20"/><path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3"/><path d="m7 21 5-5 5 5"/></svg>',
+    gamepad: '<svg class="icon-svg sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4V8Z"/></svg>',
+    image: '<svg class="icon-svg sm" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>',
+    music: '<svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+    film: '<svg class="icon-svg sm" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M17 3v18"/><path d="M3 12h18"/></svg>',
+    checkSquare: '<svg class="icon-svg sm" viewBox="0 0 24 24"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
+    sliders: '<svg class="icon-svg sm" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/></svg>',
+    folder: '<svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>',
+    chat: '<svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>',
+    trash: '<svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
+    eye: '<svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>',
+    download: '<svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>',
+    share: '<svg class="icon-svg sm" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>',
+    bookmark: '<svg class="icon-svg sm" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>',
+    edit: '<svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></svg>',
+    arrowUpLeft: '<svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M17 17 7 7"/><path d="M7 17V7h10"/></svg>',
+    play: '<svg class="icon-svg sm" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>',
+    stop: '<svg class="icon-svg sm" viewBox="0 0 24 24"><rect width="14" height="14" x="5" y="5" rx="2"/></svg>',
+    refresh: '<svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>',
+    printer: '<svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>',
+    copy: '<svg class="icon-svg sm" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+    moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>'
+  };
 
+  let aiConfig = { provider: 'builtin', apiKey: '', model: '', endpoint: '' };
+  let serverOnline = false;
+  let conversations = [];
+  let activeChatId = null;
+  let activeMode = 'auto';
+  let activeTab = 'chat';
+  let chatSearchQuery = '';
+  let activeRecognition = null;
+  let activeStudioTemplate = 'lesson-planner';
+  let editingLibItem = null;
+
+  // Canvas state
+  let currentDeck = null;
+  let currentSlideIdx = 0;
+  let revealedCount = 1;
+  let selectedVideoStyle = G.VIDEO_STYLES[0];
+  let videoAnimHandle = null;
+  let lastCustomStyleReport = null;
+
+  const $ = (id) => document.getElementById(id);
+
+  function toast(msg) {
+    const c = $('toastContainer');
+    if (!c) return;
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    c.appendChild(el);
+    setTimeout(() => el.remove(), 3400);
+  }
+
+  function escapeHtml(s) {
+    return String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // ==================== THEME & FONT SIZE ====================
+  function applyTheme(isDark) {
+    document.body.classList.toggle('dark-theme', isDark);
+    Native.setStatusBarTheme(isDark);
+    const svg = $('themeIconSvg');
+    if (svg) svg.innerHTML = isDark ? SVG_ICONS.sun : SVG_ICONS.moon;
+    try { localStorage.setItem(STORAGE_THEME, isDark ? 'dark' : 'light'); } catch (e) {}
+    syncSettingsControls();
+  }
+
+  function applyFontSize(sizeKey) {
+    document.body.classList.remove('font-sm', 'font-md', 'font-lg');
+    const safe = ['sm', 'md', 'lg'].includes(sizeKey) ? sizeKey : 'md';
+    document.body.classList.add('font-' + safe);
+    try { localStorage.setItem(STORAGE_FONT, safe); } catch (e) {}
+    syncSettingsControls();
+  }
+
+  function syncSettingsControls() {
+    const isDark = document.body.classList.contains('dark-theme');
+    const isSmart = document.body.classList.contains('smartboard-mode');
+    document.querySelectorAll('#themeSegmented .seg-btn').forEach((b) => {
+      const m = b.getAttribute('data-set-theme');
+      b.classList.toggle('active', (m === 'smartboard' && isSmart) || (!isSmart && m === (isDark ? 'dark' : 'light')));
+    });
+    const curFont = document.body.classList.contains('font-lg') ? 'lg' : document.body.classList.contains('font-sm') ? 'sm' : 'md';
+    document.querySelectorAll('#fontSizeSegmented .seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-font-size') === curFont);
+    });
+  }
+
+  function initThemeAndFont() {
+    let savedTheme = 'light';
+    let savedFont = 'md';
+    try {
+      savedTheme = localStorage.getItem(STORAGE_THEME) || 'light';
+      savedFont = localStorage.getItem(STORAGE_FONT) || 'md';
+    } catch (e) {}
+    applyTheme(savedTheme === 'dark');
+    applyFontSize(savedFont);
+  }
+
+  // ==================== 4-TAB NAVIGATION ====================
+  function switchAppTab(tabName) {
+    activeTab = tabName;
+    Native.hapticTap('LIGHT');
+    document.querySelectorAll('.app-tab-view').forEach((v) => v.classList.remove('active'));
+    const target = $('tab-' + tabName);
+    if (target) target.classList.add('active');
+
+    document.querySelectorAll('[data-app-tab]').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-app-tab') === tabName);
+    });
+
+    if (tabName === 'chat') requestAnimationFrame(updateSlidingIndicator);
+    if (tabName === 'library') renderOfflineLibrary();
+    if (tabName === 'settings') {
+      updateEngineStatusPill();
+      syncSettingsControls();
+    }
+    closeMobileSidebarIfNeeded();
+  }
+
+  // ==================== BOTTOM SHEET HELPERS ====================
+  function openSheet(sheetId) {
+    Native.hapticTap('LIGHT');
+    const el = $(sheetId);
+    if (el) el.classList.add('open');
+  }
+  function closeSheet(sheetId) {
+    const el = $(sheetId);
+    if (el) el.classList.remove('open');
+  }
+  function closeAllOverlays() {
+    let closed = false;
+    document.querySelectorAll('.sheet-backdrop.open').forEach((s) => { s.classList.remove('open'); closed = true; });
+    if ($('samaShell').classList.contains('canvas-open')) {
+      $('samaShell').classList.remove('canvas-open');
+      closed = true;
+    }
+    if ($('contextDrawer').classList.contains('open')) {
+      $('contextDrawer').classList.remove('open');
+      closed = true;
+    }
+    if (window.innerWidth < 1024 && !$('samaShell').classList.contains('sidebar-collapsed')) {
+      $('samaShell').classList.add('sidebar-collapsed');
+      $('sidebarBackdrop').classList.remove('visible');
+      closed = true;
+    }
+    return closed;
+  }
+
+  // ==================== AI CONFIG & SMART 7-MODEL ROUTER ====================
   function loadAiConfig() {
     try {
       const raw = localStorage.getItem(STORAGE_AI);
@@ -67,7 +248,6 @@
     try { localStorage.setItem(STORAGE_AI, JSON.stringify(aiConfig)); } catch (e) {}
   }
 
-  // Smart Task-Aware Model Router: chooses best model order per teacher intent + skips cooled-down models first
   function getSmartModelOrder(promptText, parsed, preferredModel) {
     const t = String(promptText || '');
     const tools = parsed?.tools || [];
@@ -76,26 +256,21 @@
     if (preferredModel && preferredModel !== 'auto-smart' && EXPLABS_MODELS.includes(preferredModel)) {
       ranked = [preferredModel, ...EXPLABS_MODELS.filter((m) => m !== preferredModel)];
     } else if (tools.length >= 3 || t.length > 260 || /حزمة|متكامل|شامل|حلل|لخص|كتاب|وحدة/.test(t)) {
-      // Full lesson bundle or long curriculum synthesis
       ranked = ['gemini-4-argon', 'kimi-k3.1-pro', 'minimax-m3-batch', 'claude-opus-5.5', 'gpt-6.2-sol', 'gpt-6-luna', 'gemini-3.8-flash'];
     } else if (tools.includes('assessment-and-curriculum') || /رياضيات|فيزياء|كيمياء|معادلة|قانون|مسألة|نسبة|كسور|اختبار|امتحان|أسئلة|حساب/.test(t)) {
-      // STEM / math / logic / assessments
       ranked = ['gpt-6.2-sol', 'gemini-4-argon', 'kimi-k3.1-pro', 'claude-opus-5.5', 'gpt-6-luna', 'gemini-3.8-flash', 'minimax-m3-batch'];
     } else if (tools.includes('lesson-planner') || tools.includes('voice-and-songs') || /خطة|تحضير|نشيد|أنشودة|قصة|عربي|نحو|إملاء|بلاغة|إسلامية|تعبير/.test(t)) {
-      // Pedagogical Arabic writing, lesson plans, songs, stories
       ranked = ['claude-opus-5.5', 'gemini-4-argon', 'gpt-6.2-sol', 'gpt-6-luna', 'kimi-k3.1-pro', 'gemini-3.8-flash', 'minimax-m3-batch'];
     } else {
-      // Fast natural teacher Q&A, classroom games, slides, quick tweaks
       ranked = ['gemini-3.8-flash', 'gemini-4-argon', 'gpt-6-luna', 'minimax-m3-batch', 'gpt-6.2-sol', 'claude-opus-5.5', 'kimi-k3.1-pro'];
     }
 
     const now = Date.now();
-    const healthy = ranked.filter((m) => (modelCooldownUntil[m] || 0) <= now);
-    const cooling = ranked.filter((m) => (modelCooldownUntil[m] || 0) > now);
-    return [...healthy, ...cooling];
+    return [...ranked.filter((m) => (modelCooldownUntil[m] || 0) <= now), ...ranked.filter((m) => (modelCooldownUntil[m] || 0) > now)];
   }
 
   async function fetchWithTimeout(url, options, timeoutMs = 12000) {
+    if (typeof AbortController === 'undefined') return fetch(url, options);
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
@@ -107,25 +282,33 @@
 
   async function callExternalLlm(promptText, ctx, overrideCfg = null, onStatus = null, parsed = null, historyMsgs = []) {
     const cfg = overrideCfg || aiConfig;
+    const isDesktopElectron = Boolean(window.SamaElectron && window.SamaElectron.chatProxy);
     if (!cfg || cfg.provider === 'builtin') return null;
-    if (PROVIDER_DEFAULTS[cfg.provider]?.needsKey && !cfg.apiKey && !(serverOnline && cfg.provider === 'explabs')) return null;
+    if (PROVIDER_DEFAULTS[cfg.provider]?.needsKey && !cfg.apiKey && !((serverOnline || isDesktopElectron) && cfg.provider === 'explabs')) return null;
 
     const systemPrompt = `أنت سما AI، المساعدة الذكية الشاملة لمدارس سماء عدن الأهلية النموذجية وفق المنهج اليمني المعتمد في عدن.
 افهم كلام المعلم بسلاسة سواء كتب بالفصحى أو باللهجة اليمنية اليومية، وأجب بأسلوب واضح ومرتب ومباشر ومفيد للتنفيذ الفوري داخل الصف، مع ربط الأمثلة ببيئة عدن واليمن ومراعاة المرحلة (${ctx.grade}) والفروق الفردية.
 بيانات الدرس النشط: المادة (${ctx.subject})، الصف (${ctx.grade})، الوحدة (${ctx.unit})، الدرس (${ctx.lesson})، الربط البيئي (${ctx.adenContext}).`;
 
-    // Build compact multi-turn history so follow-up questions feel natural like Gemini
     const recentHistory = (historyMsgs || []).slice(-6).map((m) => ({
       role: m.role === 'user' ? 'user' : 'assistant',
       content: String(m.text || '').slice(0, 700)
     }));
-    const fullMessages = [
-      { role: 'system', content: systemPrompt },
-      ...recentHistory,
-      { role: 'user', content: promptText }
-    ];
+    const fullMessages = [{ role: 'system', content: systemPrompt }, ...recentHistory, { role: 'user', content: promptText }];
 
     const invokeOpenAiCompat = async (modelToUse) => {
+      if (isDesktopElectron && (cfg.provider === 'explabs' || cfg.provider === 'openrouter' || cfg.provider === 'groq')) {
+        const eData = await window.SamaElectron.chatProxy({
+          provider: cfg.provider,
+          endpoint: PROVIDER_DEFAULTS[cfg.provider].endpoint,
+          apiKey: cfg.apiKey || '',
+          model: modelToUse,
+          messages: fullMessages
+        });
+        if (eData && eData.error) throw new Error(eData.error);
+        return eData?.choices?.[0]?.message?.content || null;
+      }
+
       if (serverOnline && (cfg.provider === 'explabs' || cfg.provider === 'openrouter' || cfg.provider === 'groq')) {
         const proxyRes = await fetchWithTimeout('/api/chat', {
           method: 'POST',
@@ -157,11 +340,7 @@
       const res = await fetchWithTimeout(endpoint, {
         method: 'POST',
         headers,
-        body: JSON.stringify({
-          model: modelToUse,
-          messages: fullMessages,
-          temperature: 0.7
-        })
+        body: JSON.stringify({ model: modelToUse, messages: fullMessages, temperature: 0.7 })
       }, 12000);
       if (!res.ok) throw new Error(`${cfg.provider} (${modelToUse}) HTTP ${res.status}`);
       const data = await res.json();
@@ -170,7 +349,7 @@
 
     if (cfg.provider === 'gemini') {
       const model = cfg.model || 'gemini-2.5-flash';
-      if (onStatus) onStatus(`✨ جاري الرد عبر ${model}...`);
+      if (onStatus) onStatus(`جاري المعالجة عبر ${model}...`);
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
       const res = await fetchWithTimeout(url, {
         method: 'POST',
@@ -186,17 +365,12 @@
       return txt ? { text: txt, modelUsed: model, switched: false } : null;
     }
 
-    // Ultra-fast Smart Auto-Routing + Failover across all 7 Experiential Labs models
     if (cfg.provider === 'explabs') {
       const candidates = getSmartModelOrder(promptText, parsed, cfg.model);
       let lastErr = null;
       for (let i = 0; i < candidates.length; i++) {
         const m = candidates[i];
-        if (onStatus) {
-          onStatus(i === 0
-            ? `✨ سما AI اختارت أفضل نموذج لطلبك: ${m}...`
-            : `⚡ انتقال سريع وتلقائي إلى ${m}...`);
-        }
+        if (onStatus) onStatus(i === 0 ? `اختيار النموذج الأنسب لطلبك: ${m}...` : `انتقال سريع وتلقائي إلى ${m}...`);
         try {
           const textOut = await invokeOpenAiCompat(m);
           if (textOut) {
@@ -212,41 +386,9 @@
     }
 
     const fallbackModel = cfg.model || PROVIDER_DEFAULTS[cfg.provider].model;
-    if (onStatus) onStatus(`✨ جاري الاتصال بـ ${fallbackModel}...`);
+    if (onStatus) onStatus(`جاري الاتصال بـ ${fallbackModel}...`);
     const out = await invokeOpenAiCompat(fallbackModel);
     return out ? { text: out, modelUsed: fallbackModel, switched: false } : null;
-  }
-
-  let serverOnline = false;
-  let conversations = [];
-  let activeChatId = null;
-  let activeMode = 'auto';
-
-  // Canvas state
-  let currentDeck = null;
-  let currentSlideIdx = 0;
-  let revealedCount = 1;
-  let selectedVideoStyle = G.VIDEO_STYLES[0];
-  let videoAnimHandle = null;
-  let lastCustomStyleReport = null;
-
-  const $ = (id) => document.getElementById(id);
-
-  function toast(msg) {
-    const c = $('toastContainer');
-    const el = document.createElement('div');
-    el.className = 'toast';
-    el.textContent = msg;
-    c.appendChild(el);
-    setTimeout(() => el.remove(), 3500);
-  }
-
-  function escapeHtml(s) {
-    return String(s ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
   }
 
   // ==================== LESSON CONTEXT ====================
@@ -288,7 +430,7 @@
     } catch (e) {}
   }
 
-  // ==================== FILE SAVE & DOWNLOAD ====================
+  // ==================== UNIFIED MULTI-PLATFORM FILE SAVE ====================
   function triggerDownload(blob, fileName) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -300,10 +442,22 @@
   }
 
   async function saveOutputFile(category, fileName, content, mimeType, isBinary = false) {
-    const blob = isBinary
-      ? new Blob([content], { type: mimeType })
-      : new Blob([content], { type: mimeType + ';charset=utf-8' });
+    Native.hapticTap('MEDIUM');
+    const b64 = isBinary
+      ? XML.bytesToBase64(content)
+      : XML.bytesToBase64(new TextEncoder().encode(content));
 
+    // 1. Try Electron / Capacitor / Android WebView Native Bridge first
+    const nativeRes = await Native.saveNativeFile(fileName, mimeType, b64, isBinary ? null : content);
+    if (nativeRes && nativeRes.ok) {
+      if (!nativeRes.canceled) {
+        toast(`تم حفظ الملف: ${fileName}`);
+        Native.notify('سما AI', `تم حفظ ${fileName} بنجاح`);
+      }
+      return;
+    }
+
+    // 2. Try local PowerShell server if running
     let savedOnServer = false;
     if (serverOnline) {
       try {
@@ -314,7 +468,7 @@
             category,
             fileName,
             encoding: isBinary ? 'base64' : 'utf8',
-            content: isBinary ? XML.bytesToBase64(content) : content
+            content: isBinary ? b64 : content
           })
         });
         const data = await resp.json();
@@ -322,50 +476,49 @@
       } catch (e) {}
     }
 
-    if (window.SamaAndroidBridge && typeof window.SamaAndroidBridge.saveFileBase64 === 'function') {
-      const b64 = isBinary
-        ? XML.bytesToBase64(content)
-        : XML.bytesToBase64(new TextEncoder().encode(content));
-      window.SamaAndroidBridge.saveFileBase64(fileName, mimeType, b64);
-      return;
-    }
-
+    // 3. Browser download fallback
+    const blob = isBinary
+      ? new Blob([content], { type: mimeType })
+      : new Blob([content], { type: mimeType + ';charset=utf-8' });
     triggerDownload(blob, fileName);
-    toast(savedOnServer
-      ? `✅ تم الحفظ في outputs/${category}/${fileName}`
-      : `📥 تم تنزيل ${fileName} بنجاح`);
+    toast(savedOnServer ? `تم الحفظ في outputs/${category}/${fileName}` : `تم تنزيل ${fileName} بنجاح`);
   }
 
   async function checkServerHealth() {
+    const plat = Native.getPlatform();
+    if (plat === 'electron') {
+      $('serverText').textContent = 'تطبيق سطح المكتب (Electron أوفلاين)';
+      return;
+    }
+    if (plat === 'android' || plat === 'ios') {
+      $('serverText').textContent = `تطبيق ${plat === 'ios' ? 'iOS' : 'Android'} (أوفلاين 100%)`;
+      return;
+    }
     try {
       const r = await fetch('/api/health');
       const data = await r.json();
       if (data && data.ok) {
         serverOnline = true;
-        $('serverDot').classList.add('online');
-        $('serverText').textContent = 'سما AI متصلة بالخادم المحلي (حفظ تلقائي)';
+        $('serverText').textContent = 'متصل بالخادم المحلي (حفظ تلقائي)';
         return;
       }
     } catch (e) {}
     serverOnline = false;
-    $('serverText').textContent = 'وضع المتصفح المستقل (يعمل دون إنترنت)';
+    $('serverText').textContent = navigator.onLine ? 'ويب PWA · يعمل أوفلاين 100%' : 'وضع الأوفلاين النشط';
   }
 
-  // ==================== CONVERSATION STORE ====================
+  // ==================== CONVERSATIONS & SEARCH ====================
   function loadConversations() {
     try {
       const raw = localStorage.getItem(STORAGE_CHATS);
       conversations = raw ? JSON.parse(raw) : [];
     } catch (e) { conversations = []; }
-    if (!conversations.length) {
-      createNewChat(false);
-    } else {
-      activeChatId = conversations[0].id;
-    }
+    if (!conversations.length) createNewChat(false);
+    else activeChatId = conversations[0].id;
   }
 
   function saveConversations() {
-    try { localStorage.setItem(STORAGE_CHATS, JSON.stringify(conversations.slice(0, 30))); } catch (e) {}
+    try { localStorage.setItem(STORAGE_CHATS, JSON.stringify(conversations.slice(0, 40))); } catch (e) {}
   }
 
   function getActiveChat() {
@@ -375,7 +528,7 @@
   function createNewChat(render = true) {
     const chat = {
       id: 'chat_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-      title: 'محادثة جديدة مع سما AI',
+      title: 'محادثة جديدة',
       createdAt: new Date().toLocaleTimeString('ar-YE', { hour: '2-digit', minute: '2-digit' }),
       messages: []
     };
@@ -383,6 +536,7 @@
     activeChatId = chat.id;
     saveConversations();
     if (render) {
+      switchAppTab('chat');
       renderSidebarChats();
       renderChatArea();
     }
@@ -399,18 +553,39 @@
     renderChatArea();
   }
 
+  function closeMobileSidebarIfNeeded() {
+    if (window.innerWidth < 1024) {
+      $('samaShell').classList.add('sidebar-collapsed');
+      $('sidebarBackdrop').classList.remove('visible');
+    }
+  }
+
   function renderSidebarChats() {
-    $('chatCountBadge').textContent = String(conversations.length);
-    $('chatsList').innerHTML = conversations.map((c) => `
-      <div class="chat-item ${c.id === activeChatId ? 'active' : ''}" data-chat-id="${c.id}">
-        <span class="chat-item-title">💬 ${escapeHtml(c.title)}</span>
-        <button class="chat-del-btn" data-del-chat="${c.id}" title="حذف المحادثة">🗑️</button>
-      </div>
-    `).join('');
+    const q = chatSearchQuery.trim().toLowerCase();
+    const filtered = q
+      ? conversations.filter((c) =>
+          (c.title || '').toLowerCase().includes(q) ||
+          (c.messages || []).some((m) => String(m.text || '').toLowerCase().includes(q))
+        )
+      : conversations;
+
+    $('chatCountBadge').textContent = String(filtered.length);
+    $('chatsList').innerHTML = filtered.length
+      ? filtered.map((c) => `
+          <div class="chat-item ${c.id === activeChatId ? 'active' : ''}" data-chat-id="${c.id}">
+            <span class="chat-item-main">
+              ${SVG_ICONS.chat}
+              <span class="chat-item-title">${escapeHtml(c.title)}</span>
+            </span>
+            <button class="chat-del-btn" data-del-chat="${c.id}" title="حذف المحادثة" aria-label="حذف المحادثة">${SVG_ICONS.trash}</button>
+          </div>
+        `).join('')
+      : `<div style="padding:10px;font-size:0.78rem;color:var(--text-tertiary);text-align:center;">لا توجد محادثات مطابقة</div>`;
 
     document.querySelectorAll('.chat-item[data-chat-id]').forEach((el) => {
       el.addEventListener('click', () => {
         activeChatId = el.getAttribute('data-chat-id');
+        switchAppTab('chat');
         renderSidebarChats();
         renderChatArea();
       });
@@ -425,7 +600,6 @@
     const t = text.trim();
     const ctxPatch = {};
 
-    // Check matching sample lesson first for rich curriculum data
     const sampleHit = G.SAMPLE_LESSONS.find((s) =>
       t.includes(s.lesson) ||
       (s.id === 'water-cycle' && /دورة\s*الماء/.test(t)) ||
@@ -441,7 +615,6 @@
         adenContext: sampleHit.adenContext, content: sampleHit.content
       });
     } else {
-      // Detect stage & grade
       if (/روضة|رياض\s*الأطفال|تمهيدي/.test(t)) { ctxPatch.stage = 'kg'; ctxPatch.grade = 'رياض الأطفال'; }
       else if (/الأول\s*الأساسي|الصف\s*الأول|الثاني\s*الأساسي|الصف\s*الثاني|الثالث\s*الأساسي|الصف\s*الثالث|أولية/.test(t)) {
         ctxPatch.stage = 'lower';
@@ -461,7 +634,6 @@
         if (m) ctxPatch.grade = m[0];
       }
 
-      // Detect subject
       const subjMap = [
         [/علوم|فيزياء|كيمياء|أحياء/, 'العلوم'],
         [/عربي|نحو|إملاء|قراءة|بلاغة|لغتي/, 'اللغة العربية'],
@@ -475,7 +647,6 @@
         if (rx.test(t)) { ctxPatch.subject = name; break; }
       }
 
-      // Detect custom lesson title (supports both formal Arabic & natural Yemeni teacher phrasing)
       const lessonMatch = t.match(/(?:لدرس|درس|بعنوان|موضوع|عن|حول)\s*[«"']?([^،.\n]+?)(?:[»"']|\s+(?:للصف|الصف|في\s+مادة|مع|وأنشئ|وصمم|وحضّر|بسرعة|للعيال|للطلاب|$))/);
       if (lessonMatch && lessonMatch[1] && lessonMatch[1].trim().length >= 3 && !/^(هذا|الدرس|نفس|فوق|الماضي|الفروق|الطلاب)/.test(lessonMatch[1].trim())) {
         const title = lessonMatch[1].trim();
@@ -486,7 +657,6 @@
 
     if (Object.keys(ctxPatch).length) setContext(ctxPatch);
 
-    // Detect requested artifacts (handles natural dialect + formal Arabic)
     let tools = [];
     if (activeMode !== 'auto') {
       if (activeMode === 'bundle') tools = ['lesson-planner', 'animated-pptx', 'interactive-activities', 'assessment-and-curriculum'];
@@ -497,7 +667,7 @@
       } else {
         if (/خطة|تحضير|حضّر|حضر|وورد|word|docx/i.test(t)) tools.push('lesson-planner');
         if (/عرض|بوربوينت|باوربوينت|شرائح|سلايد|pptx|تقديمي/i.test(t)) tools.push('animated-pptx');
-        if (/لعبة|لعب|نشاط|أنشطة|عجلة|صناديق|سباق|مطابقة|تفاعلي|مسابقة/i.test(t)) tools.push('interactive-activities');
+        if (/لعبة|لعب|نشاط|أنشطة|عجلة|صناديق|سباق|مطابقة|تفاعلي|مسابقة|فروق/i.test(t)) tools.push('interactive-activities');
         if (/صورة|إنفوجرافيك|انفوجرافيك|خريطة\s*مفاهيم|خريطة\s*ذهنية|ملصق|بطاقة|بوستر/i.test(t)) tools.push('educational-visuals');
         if (/صوت|تعليق|نشيد|أنشودة|أغنية|قصة|حكاية|tts/i.test(t)) tools.push('voice-and-songs');
         if (/فيديو|مونتاج|ريلز|شورتس|سبورة\s*بيضاء|مقطع/i.test(t)) tools.push('video-montage');
@@ -505,21 +675,17 @@
       }
     }
 
-    // Detect preferred game subtype
     let gameType = 'wheel';
     if (/صناديق|مفاجآت/.test(t)) gameType = 'boxes';
     else if (/سباق|فرق|تحدي/.test(t)) gameType = 'race';
     else if (/مطابقة|تصنيف|بطاقات/.test(t)) gameType = 'match';
 
-    // Detect preferred audio subtype
     let audioMode = 'voiceover';
     if (/نشيد|أغنية|أنشودة/.test(t)) audioMode = 'song';
     else if (/قصة|حكاية/.test(t)) audioMode = 'story';
 
-    // Greeting / advice check if no specific tool keywords matched
     const isGeneralChat = tools.length === 0 && /^(مرحبا|أهلا|السلام|هلا|كيف|ما هو|من أنت|ساعدني|شكراً|شكرا)/.test(t);
     if (!tools.length && !isGeneralChat) {
-      // Default to smart duo: lesson plan + interactive PPTX + game
       tools = ['lesson-planner', 'animated-pptx', 'interactive-activities'];
     }
 
@@ -533,7 +699,7 @@
 
     if (parsed.isGeneralChat) {
       return {
-        text: `أهلاً بك يا أستاذ! 🌟 أنا **سما AI**، مساعدتك الذكية المتخصصة في **المنهج اليمني المعتمد في عدن**.\n\nيمكنني مساعدتك فوراً عبر المحادثة في إعداد:\n• **خطط الدروس الرسمية (Word .docx)** بالأهداف السلوكية والفروق الفردية.\n• **عروض PowerPoint (.pptx) متحركة بالتتابع** باللغة العربية (RTL).\n• **ألعاب صفية تفاعلية HTML5** تعمل دون إنترنت على السبورات الذكية.\n• **إنفوجرافيك وخرائط مفاهيم، أناشيد وتعليقات صوتية، مونتاج فيديو بـ 8 أساليب، واختبارات مع نماذج الإجابة.**\n\nاكتب لي فقط: *«حضّري درس [اسم الدرس] للصف [الصف]»* أو اختر إحدى البطاقات السريعة!`,
+        text: `أهلاً بك يا أستاذ. أنا **سما AI**، المساعدة الذكية لـ **مدارس سماء عدن الأهلية النموذجية** وفق المنهج اليمني المعتمد.\n\nأساعدك مباشرة في إعداد:\n• **خطط الدروس الرسمية (Word .docx)** بالأهداف السلوكية والفروق الفردية.\n• **عروض PowerPoint (.pptx) متحركة بالتتابع** باللغة العربية.\n• **ألعاب صفية تفاعلية HTML5** تعمل دون إنترنت على السبورات الذكية.\n• **إنفوجرافيك وخرائط مفاهيم، أناشيد وتعليقات صوتية، مونتاج فيديو، واختبارات مع نماذج الإجابة.**`,
         artifacts: [
           { type: 'lesson-planner', ctx },
           { type: 'animated-pptx', ctx },
@@ -552,8 +718,8 @@
       'assessment-and-curriculum': 'الاختبار وورقة العمل (Word + HTML5)'
     };
 
-    const listText = parsed.tools.map((k) => `✓ ${toolLabels[k]}`).join('\n');
-    const replyText = `بكل سرور يا أستاذ! ✨ جهّزتُ لك محتوى درس **«${ctx.lesson}»** (${ctx.subject} — ${ctx.grade}) وفق **المنهج اليمني (عدن)** وبما يناسب **${stage.label}** مع الربط ببيئتنا في **(${ctx.adenContext})**:\n\n${listText}\n\nيمكنك النقر على **«فتح في مساحة العرض»** لمعاينة وتخصيص أي أداة مباشرة بجانب المحادثة، أو **التصدير والحفظ الفوري** داخل مجلد \`outputs/\`:`;
+    const listText = parsed.tools.map((k) => `— ${toolLabels[k]}`).join('\n');
+    const replyText = `تم إعداد محتوى درس **«${ctx.lesson}»** (${ctx.subject} — ${ctx.grade}) وفق المنهج اليمني المعتمد في عدن، بما يلائم **${stage.label}** مع الربط ببيئة **(${ctx.adenContext})**:\n\n${listText}\n\nاختر **معاينة** لفتح الأداة في مساحة العرض، أو **تصدير** لحفظها فوراً:`;
 
     const artifacts = parsed.tools.map((type) => ({
       type,
@@ -565,90 +731,95 @@
     return { text: replyText, artifacts };
   }
 
-  // ==================== RENDERING CHAT UI ====================
+  // ==================== TAB 1: WELCOME HERO & CHAT ====================
   function renderWelcomeHero() {
+    document.body.classList.remove('has-chat');
     const container = $('chatContainer');
     container.innerHTML = `
       <div class="welcome-hero">
-        <div class="sama-3d-stage" id="sama3dStage">
-          <div class="sama-3d-rig" id="sama3dRig">
-            <div class="sama-ring r1"></div>
-            <div class="sama-ring r2"></div>
-            <div class="sama-ring r3"></div>
-            <div class="sama-3d-pedestal">
-              <img src="assets/school-logo.png" alt="شعار مدارس سماء عدن الأهلية النموذجية" class="sama-3d-logo-img" />
-            </div>
+        <div class="emblem-medallion-wrap reveal-item" style="--delay:0ms;">
+          <div class="emblem-halo" aria-hidden="true"></div>
+          <div class="emblem-medallion">
+            <img src="assets/sama-logo.png" alt="شخصية سما — مساعد مدارس سماء عدن الذكي" />
           </div>
         </div>
-        <div class="school-ribbon">🏫 مدارس سماء عدن الأهلية النموذجية • المنهج اليمني (عدن)</div>
-        <h2 class="hero-heading">أهلاً بك يا أستاذ <span style="-webkit-text-fill-color:initial;color:initial;">👋</span> أنا سما AI</h2>
-        <p class="hero-sub">المساعد الذكي ثلاثي الأبعاد لمدارس سماء عدن الأهلية النموذجية — اطلب أي درس، عرض PPTX متحرك، لعبة سبورة ذكية، إنفوجرافيك، نشيد، فيديو، أو اختبار عبر المحادثة مباشرة.</p>
 
-        <div class="prompt-cards-3d">
-          <button class="card-3d" data-starter="حضّري لي حزمة درس متكاملة لدرس دورة الماء في الطبيعة للصف الخامس الأساسي مع خطة Word وعرض PPTX متحرك ولعبة عجلة الحظ واختبار">
-            <div class="card-3d-icon">⚡</div>
+        <div class="eyebrow-badge reveal-item" style="--delay:60ms;">
+          <img src="assets/school-logo.png" alt="" class="eyebrow-school-icon" />
+          <span>مدارس سماء عدن الأهلية النموذجية · المنهج اليمني</span>
+        </div>
+
+        <h2 class="hero-heading reveal-item" style="--delay:120ms;">
+          أهلاً بك يا أستاذ، <span class="hero-heading-accent">أنا سما AI</span>
+        </h2>
+
+        <p class="hero-sub reveal-item" style="--delay:170ms;">
+          أستوديو تحضير الدروس الذكي — يعمل أوفلاين على الجوال والكمبيوتر والويب لإعداد خطط Word وعروض PPTX والألعاب الصفية والاختبارات.
+        </p>
+
+        <div class="prompt-cards-grid reveal-item" style="--delay:220ms;">
+          <button class="starter-card" type="button" data-starter="حضّري لي حزمة درس متكاملة لدرس دورة الماء في الطبيعة للصف الخامس الأساسي مع خطة Word وعرض PPTX متحرك ولعبة عجلة الحظ واختبار">
+            <div class="starter-card-top">
+              <span class="starter-icon-box">${SVG_ICONS.layers}</span>
+              <span style="color:var(--text-tertiary);">${SVG_ICONS.arrowUpLeft}</span>
+            </div>
             <h3>حزمة درس متكاملة</h3>
-            <p>دورة الماء في الطبيعة (علوم — خامس): خطة + PPTX متحرك + لعبة + اختبار</p>
+            <p>دورة الماء في الطبيعة (علوم — خامس): خطة Word، عرض PPTX، لعبة، واختبار</p>
           </button>
-          <button class="card-3d" data-starter="أنشئي عرض بوربوينت PPTX متحرك بالتتابع لدرس الجملة الاسمية المبتدأ والخبر للصف الرابع مع إنفوجرافيك">
-            <div class="card-3d-icon">📊</div>
+
+          <button class="starter-card" type="button" data-starter="أنشئي عرض بوربوينت PPTX متحرك بالتتابع لدرس الجملة الاسمية المبتدأ والخبر للصف الرابع مع إنفوجرافيك">
+            <div class="starter-card-top">
+              <span class="starter-icon-box">${SVG_ICONS.presentation}</span>
+              <span style="color:var(--text-tertiary);">${SVG_ICONS.arrowUpLeft}</span>
+            </div>
             <h3>عرض PowerPoint متحرك</h3>
             <p>الجملة الاسمية (عربي — رابع): شرائح عربية RTL تظهر بالتتابع عند النقر</p>
           </button>
-          <button class="card-3d" data-starter="صمّمي لعبة صناديق المفاجآت HTML5 ونشيد تعليمي لدرس الصدق والأمانة للصف الثاني الأساسي">
-            <div class="card-3d-icon">🎮</div>
+
+          <button class="starter-card" type="button" data-starter="صمّمي لعبة صناديق المفاجآت HTML5 ونشيد تعليمي لدرس الصدق والأمانة للصف الثاني الأساسي">
+            <div class="starter-card-top">
+              <span class="starter-icon-box">${SVG_ICONS.gamepad}</span>
+              <span style="color:var(--text-tertiary);">${SVG_ICONS.arrowUpLeft}</span>
+            </div>
             <h3>لعبة للسبورة الذكية ونشيد</h3>
-            <p>الصدق والأمانة (إسلامية — ثاني): لعبة بـ 3 مستويات + نشيد مشكّل</p>
+            <p>الصدق والأمانة (إسلامية — ثاني): لعبة بـ 3 مستويات ونشيد تعليمي مشكّل</p>
           </button>
-          <button class="card-3d" data-starter="جهّزي فيديو تعليمي واختبار مع نموذج الإجابة لدرس قانون أوم والمقاومة الكهربائية للصف الثاني الثانوي">
-            <div class="card-3d-icon">🎬</div>
-            <h3>فيديو تعليمي واختبار وزاري</h3>
-            <p>قانون أوم (فيزياء — ثاني ثانوي): مونتاج بـ 8 أساليب + اختبار ذاتي التصحيح</p>
+
+          <button class="starter-card" type="button" data-starter="جهّزي فيديو تعليمي واختبار مع نموذج الإجابة لدرس قانون أوم والمقاومة الكهربائية للصف الثاني الثانوي">
+            <div class="starter-card-top">
+              <span class="starter-icon-box">${SVG_ICONS.film}</span>
+              <span style="color:var(--text-tertiary);">${SVG_ICONS.arrowUpLeft}</span>
+            </div>
+            <h3>فيديو تعليمي واختبار</h3>
+            <p>قانون أوم (فيزياء — ثاني ثانوي): مونتاج بـ 8 أساليب واختبار ذاتي التصحيح</p>
           </button>
         </div>
       </div>
     `;
 
-    // Interactive 3D Mouse Parallax on the Sama Orb
-    const stage = $('sama3dStage');
-    const rig = $('sama3dRig');
-    if (stage && rig) {
-      stage.addEventListener('mousemove', (e) => {
-        const r = stage.getBoundingClientRect();
-        const dx = ((e.clientX - r.left) / r.width - 0.5) * 34;
-        const dy = ((e.clientY - r.top) / r.height - 0.5) * -34;
-        rig.style.animation = 'none';
-        rig.style.transform = `rotateX(${dy}deg) rotateY(${dx}deg) scale(1.04)`;
-      });
-      stage.addEventListener('mouseleave', () => {
-        rig.style.transform = '';
-        rig.style.animation = 'rigHover 6s ease-in-out infinite';
-      });
-    }
-
-    document.querySelectorAll('.card-3d[data-starter]').forEach((btn) => {
+    document.querySelectorAll('.starter-card[data-starter]').forEach((btn) => {
       btn.addEventListener('click', () => sendMessage(btn.getAttribute('data-starter')));
     });
   }
 
   function artifactMeta(type) {
     const map = {
-      'lesson-planner': { icon: '📋', title: 'خطة تحضير الدرس', badge: 'Word .docx', desc: 'أهداف سلوكية، جدول بالدقائق، وفروق فردية' },
-      'animated-pptx': { icon: '📊', title: 'العرض التقديمي المتحرك', badge: 'PPTX RTL', desc: '7 شرائح متنوعة بحركة دخول عند النقر' },
-      'interactive-activities': { icon: '🎮', title: 'اللعبة الصفية التفاعلية', badge: 'HTML5', desc: '3 مستويات تمايز + أصوات + وضع السبورة' },
-      'educational-visuals': { icon: '🎨', title: 'الإنفوجرافيك والوسيلة البصرية', badge: 'PNG عالي الدقة', desc: 'تصميم عربي نقي + أمر صور ذكاء اصطناعي' },
-      'voice-and-songs': { icon: '🎙️', title: 'التعليق الصوتي والنشيد', badge: 'TTS مشكّل', desc: 'نسخة إخراج + نسخة صافية + استماع فوري' },
-      'video-montage': { icon: '🎬', title: 'استوديو مونتاج الفيديو', badge: '8 أساليب + WebM', desc: 'معاينة متحركة + تسجيل + محلل فيديو مخصص' },
-      'assessment-and-curriculum': { icon: '📝', title: 'الاختبار وتحليل المنهج', badge: 'Word + HTML5', desc: 'نسخة الطالب + نموذج الإجابة + تصحيح تلقائي' }
+      'lesson-planner': { icon: SVG_ICONS.fileText, title: 'خطة تحضير الدرس', badge: 'Word .docx', desc: 'أهداف سلوكية، جدول بالدقائق، وفروق فردية' },
+      'animated-pptx': { icon: SVG_ICONS.presentation, title: 'العرض التقديمي المتحرك', badge: 'PPTX RTL', desc: '7 شرائح متنوعة بحركة دخول عند النقر' },
+      'interactive-activities': { icon: SVG_ICONS.gamepad, title: 'اللعبة الصفية التفاعلية', badge: 'HTML5', desc: '3 مستويات تمايز مع وضع السبورة الذكية' },
+      'educational-visuals': { icon: SVG_ICONS.image, title: 'الإنفوجرافيك والوسيلة البصرية', badge: 'PNG عالي الدقة', desc: 'تصميم عربي نقي مع أمر صور مخصّص' },
+      'voice-and-songs': { icon: SVG_ICONS.music, title: 'التعليق الصوتي والنشيد', badge: 'TTS مشكّل', desc: 'نسخة إخراج ونسخة صافية مع استماع فوري' },
+      'video-montage': { icon: SVG_ICONS.film, title: 'أستوديو مونتاج الفيديو', badge: '8 أساليب + WebM', desc: 'معاينة متحركة وتسجيل ومحلل أسلوب مخصص' },
+      'assessment-and-curriculum': { icon: SVG_ICONS.checkSquare, title: 'الاختبار وتحليل المنهج', badge: 'Word + HTML5', desc: 'نسخة الطالب مع نموذج الإجابة وتصحيح تلقائي' }
     };
-    return map[type] || { icon: '✦', title: 'أداة تعليمية', badge: 'سما AI', desc: '' };
+    return map[type] || { icon: SVG_ICONS.layers, title: 'أداة تعليمية', badge: 'سما AI', desc: '' };
   }
 
   function formatRichText(text) {
     return escapeHtml(text)
       .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
       .replace(/\*(.+?)\*/g, '<em>$1</em>')
-      .replace(/`([^`]+)`/g, '<code style="background:rgba(56,189,248,0.16);padding:2px 6px;border-radius:6px;">$1</code>')
+      .replace(/`([^`]+)`/g, '<code style="background:var(--bg-subtle);padding:1px 6px;border-radius:6px;font-size:0.86em;">$1</code>')
       .replace(/\n/g, '<br>');
   }
 
@@ -660,69 +831,74 @@
       return;
     }
 
+    document.body.classList.add('has-chat');
+
     container.innerHTML = chat.messages.map((m, mIdx) => {
       if (m.role === 'user') {
         return `
           <div class="msg-row user">
             <div class="msg-avatar user">أ</div>
             <div class="msg-bubble">
-              <div class="msg-sender">أنت (المعلم) • ${m.time || ''}</div>
+              <div class="msg-sender">المعلم · ${m.time || ''}</div>
               <div>${formatRichText(m.text)}</div>
             </div>
           </div>
         `;
       }
+
       const artifactsHtml = (m.artifacts && m.artifacts.length)
         ? `<div class="artifact-grid">${m.artifacts.map((art, aIdx) => {
             const meta = artifactMeta(art.type);
             return `
-              <div class="artifact-card-3d">
+              <div class="artifact-card">
                 <div class="artifact-head">
-                  <div class="artifact-title"><span>${meta.icon}</span><span>${meta.title}</span></div>
+                  <div class="artifact-title">${meta.icon}<span>${meta.title}</span></div>
                   <span class="artifact-badge">${meta.badge}</span>
                 </div>
                 <p class="artifact-desc">${meta.desc} — <strong>${escapeHtml(art.ctx.lesson)}</strong></p>
                 <div class="artifact-actions">
-                  <button class="btn btn-primary btn-sm" data-open-art="${mIdx}:${aIdx}">👁️ فتح في مساحة العرض</button>
-                  <button class="btn btn-emerald btn-sm" data-export-art="${mIdx}:${aIdx}">📥 تصدير فوري</button>
+                  <button class="btn btn-primary btn-sm" type="button" data-open-art="${mIdx}:${aIdx}">${SVG_ICONS.eye}<span>معاينة</span></button>
+                  <button class="btn btn-ghost btn-sm" type="button" data-export-art="${mIdx}:${aIdx}">${SVG_ICONS.download}<span>تصدير</span></button>
                 </div>
               </div>
             `;
           }).join('')}</div>`
         : '';
 
-      const modelPillHtml = m.modelUsed
-        ? `<span class="model-used-pill">${m.switched ? '⚡ ' : '✦ '}${escapeHtml(m.modelUsed)}</span>`
-        : '';
+      const modelPillHtml = m.modelUsed ? `<span class="model-used-pill">${escapeHtml(m.modelUsed)}</span>` : '';
 
-      // Smart 1-click follow-up suggestions based on what hasn't been generated in this message
       const existingTypes = new Set((m.artifacts || []).map((a) => a.type));
       const allFollowups = [
-        { type: 'animated-pptx', label: '📊 أضف عرض PPTX متحرك', prompt: 'الآن أنشئي عرض PowerPoint متحرك بالتتابع لنفس الدرس' },
-        { type: 'interactive-activities', label: '🎮 صمّم لعبة للصف', prompt: 'الآن صمّمي لعبة عجلة الحظ التفاعلية لنفس الدرس بـ 3 مستويات' },
-        { type: 'assessment-and-curriculum', label: '📝 أنشئ اختباراً مع الحل', prompt: 'الآن أنشئ اختباراً وورقة عمل مع نموذج الإجابة لنفس الدرس' },
-        { type: 'voice-and-songs', label: '🎵 حوّله لنشيد تعليمي', prompt: 'الآن ألّفي نشيداً تعليمياً موزوناً وتعليقاً صوتياً لنفس الدرس' },
-        { type: 'video-montage', label: '🎬 أنشئ فيديو شرح', prompt: 'الآن جهّزي فيديو شرح تعليمي لنفس الدرس' }
+        { type: 'animated-pptx', icon: SVG_ICONS.presentation, label: 'أضف عرض PPTX متحرك', prompt: 'الآن أنشئي عرض PowerPoint متحرك بالتتابع لنفس الدرس' },
+        { type: 'interactive-activities', icon: SVG_ICONS.gamepad, label: 'صمّم لعبة للصف', prompt: 'الآن صمّمي لعبة عجلة الحظ التفاعلية لنفس الدرس بـ 3 مستويات' },
+        { type: 'assessment-and-curriculum', icon: SVG_ICONS.checkSquare, label: 'أنشئ اختباراً مع الحل', prompt: 'الآن أنشئ اختباراً وورقة عمل مع نموذج الإجابة لنفس الدرس' },
+        { type: 'voice-and-songs', icon: SVG_ICONS.music, label: 'حوّله لنشيد تعليمي', prompt: 'الآن ألّفي نشيداً تعليمياً موزوناً وتعليقاً صوتياً لنفس الدرس' },
+        { type: 'video-montage', icon: SVG_ICONS.film, label: 'أنشئ فيديو شرح', prompt: 'الآن جهّزي فيديو شرح تعليمي لنفس الدرس' }
       ].filter((f) => !existingTypes.has(f.type)).slice(0, 3);
 
       const followupsHtml = (mIdx === chat.messages.length - 1 && allFollowups.length)
-        ? `<div class="followup-chips">${allFollowups.map((f) => `<button class="followup-chip" data-followup="${escapeHtml(f.prompt)}">${f.label}</button>`).join('')}</div>`
+        ? `<div class="followup-chips">${allFollowups.map((f) => `<button class="followup-chip" type="button" data-followup="${escapeHtml(f.prompt)}">${f.icon}<span>${f.label}</span></button>`).join('')}</div>`
         : '';
 
       return `
         <div class="msg-row sama">
-          <div class="msg-avatar sama"><img src="assets/school-logo.png" alt="سما AI" /></div>
+          <div class="msg-avatar sama"><img src="assets/sama-logo.png" alt="سما AI" /></div>
           <div class="msg-bubble">
-            <div class="msg-sender"><span>✦ سما AI</span>${modelPillHtml}<span style="color:var(--text-muted);font-weight:600;">• ${m.time || ''}</span></div>
+            <div class="msg-sender"><span>سما AI</span>${modelPillHtml}<span>· ${m.time || ''}</span></div>
             <div>${formatRichText(m.text)}</div>
             ${artifactsHtml}
+            <div class="msg-action-bar">
+              <button class="msg-mini-btn" type="button" data-copy-msg="${mIdx}">${SVG_ICONS.copy}<span>نسخ</span></button>
+              <button class="msg-mini-btn" type="button" data-share-msg="${mIdx}">${SVG_ICONS.share}<span>مشاركة</span></button>
+              <button class="msg-mini-btn" type="button" data-save-lib-msg="${mIdx}">${SVG_ICONS.bookmark}<span>حفظ في مكتبتي</span></button>
+              <button class="msg-mini-btn" type="button" data-print-msg="${mIdx}">${SVG_ICONS.printer}<span>طباعة</span></button>
+            </div>
             ${followupsHtml}
           </div>
         </div>
       `;
     }).join('');
 
-    // Wire inline artifact buttons
     container.querySelectorAll('[data-open-art]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const [mi, ai] = btn.getAttribute('data-open-art').split(':').map(Number);
@@ -738,6 +914,48 @@
         const art = chat.messages[mi].artifacts[ai];
         setContext(art.ctx);
         quickExportArtifact(art);
+      });
+    });
+
+    container.querySelectorAll('[data-copy-msg]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const msg = chat.messages[Number(btn.getAttribute('data-copy-msg'))];
+        await Native.shareText({ title: '', text: msg.text });
+        if (navigator.clipboard) navigator.clipboard.writeText(msg.text).catch(() => {});
+        toast('تم نسخ الرد بنجاح');
+      });
+    });
+
+    container.querySelectorAll('[data-share-msg]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const msg = chat.messages[Number(btn.getAttribute('data-share-msg'))];
+        const ctx = getContext();
+        const r = await Native.shareText({ title: `سما AI — ${ctx.lesson}`, text: msg.text });
+        toast(r.method === 'clipboard' || r.method === 'execCommand' ? 'تم نسخ النص للمشاركة' : 'تمت المشاركة');
+      });
+    });
+
+    container.querySelectorAll('[data-save-lib-msg]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const msg = chat.messages[Number(btn.getAttribute('data-save-lib-msg'))];
+        const ctx = (msg.artifacts && msg.artifacts[0] && msg.artifacts[0].ctx) ? msg.artifacts[0].ctx : getContext();
+        await LibDB.saveItem({
+          title: ctx.lesson,
+          subject: ctx.subject,
+          grade: ctx.grade,
+          category: (msg.artifacts && msg.artifacts[0]) ? msg.artifacts[0].type : 'lesson-planner',
+          content: msg.text,
+          ctx
+        });
+        Native.hapticTap('MEDIUM');
+        toast(`تم حفظ «${ctx.lesson}» في مكتبتي (أوفلاين)`);
+      });
+    });
+
+    container.querySelectorAll('[data-print-msg]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openCanvas('lesson-planner');
+        setTimeout(() => window.print(), 250);
       });
     });
 
@@ -772,7 +990,7 @@
       await saveOutputFile('audio', `صوت_${slug}.md`, `# ${ctx.lesson}\n\n## نسخة الإخراج\n${res.directed}\n\n## نسخة TTS\n${res.clean}`, 'text/markdown', false);
     } else if (art.type === 'video-montage') {
       openCanvas('video-montage', art);
-      toast('🎬 افتح زر «تسجيل وتصدير فيديو» داخل مساحة العرض لتصدير ملف WebM');
+      toast('اضغط تسجيل وتصدير داخل مساحة العرض لتنزيل الفيديو.');
     } else if (art.type === 'assessment-and-curriculum') {
       const a = G.generateAssessment(ctx);
       await saveOutputFile('assessments', `اختبار_${slug}.docx`, XML.buildDocxBytes(a.docxSpec), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', true);
@@ -780,11 +998,22 @@
     }
   }
 
+  function updateSendBtnState() {
+    const input = $('composerInput');
+    const hasVal = input.value.trim().length > 0;
+    $('sendBtn').classList.toggle('ready', hasVal);
+    document.body.classList.toggle('is-composing', hasVal);
+    input.style.overflowY = input.scrollHeight > 112 ? 'auto' : 'hidden';
+  }
+
   function sendMessage(rawText) {
     const text = (rawText != null ? rawText : $('composerInput').value).trim();
     if (!text) return;
+    Native.hapticTap('LIGHT');
+    if (activeTab !== 'chat') switchAppTab('chat');
     $('composerInput').value = '';
     $('composerInput').style.height = 'auto';
+    updateSendBtnState();
 
     const chat = getActiveChat();
     const nowTime = new Date().toLocaleTimeString('ar-YE', { hour: '2-digit', minute: '2-digit' });
@@ -796,16 +1025,21 @@
     renderSidebarChats();
     renderChatArea();
 
-    // Show Sama AI 3D thinking indicator
     const container = $('chatContainer');
     const typingEl = document.createElement('div');
     typingEl.className = 'msg-row sama';
     typingEl.id = 'samaTyping';
     typingEl.innerHTML = `
-      <div class="msg-avatar sama"><img src="assets/school-logo.png" alt="سما AI" /></div>
+      <div class="msg-avatar sama"><img src="assets/sama-logo.png" alt="سما AI" /></div>
       <div class="msg-bubble">
-        <div class="msg-sender" id="samaTypingLabel">✦ سما AI تحلّل طلبك وتختار أفضل نموذج...</div>
-        <div class="typing-dots"><span></span><span></span><span></span></div>
+        <div class="thinking-state">
+          <div class="thinking-row">
+            <span class="breathing-dot"></span>
+            <span id="samaTypingLabel">سما AI تحلّل طلبك وتجهّز أدوات الدرس...</span>
+          </div>
+          <div class="shimmer-bar"></div>
+          <div class="shimmer-bar short"></div>
+        </div>
       </div>
     `;
     container.appendChild(typingEl);
@@ -830,7 +1064,7 @@
           if (llmRes && llmRes.text && llmRes.text.trim()) {
             modelUsed = llmRes.modelUsed || aiConfig.model;
             switched = Boolean(llmRes.switched);
-            finalText = llmRes.text.trim() + (reply.artifacts.length ? '\n\n---\n✨ **أدوات سما AI الجاهزة للمعاينة والتصدير الفوري:**' : '');
+            finalText = llmRes.text.trim() + (reply.artifacts.length ? '\n\n---\n**أدوات سما AI الجاهزة للمعاينة والتصدير:**' : '');
           }
         } catch (err) {
           modelUsed = 'المحرك المدمج (بديل تلقائي)';
@@ -852,8 +1086,341 @@
     }, 260);
   }
 
-  // ==================== GEMINI CANVAS SIDE DRAWER ====================
+  // ==================== TAB 2: STUDIO HUB (أدوات المعلم السريعة) ====================
+  const STUDIO_TEMPLATES = [
+    { id: 'lesson-planner', icon: SVG_ICONS.fileText, badge: 'Word .docx', title: 'تحضير درس يومي', desc: 'خطة رسمية معتمدة بالأهداف السلوكية وسير الحصة بالدقائق والفروق الفردية.' },
+    { id: 'bundle', icon: SVG_ICONS.layers, badge: 'حزمة شاملة', title: 'حزمة درس متكاملة', desc: 'خطة Word + عرض PPTX متحرك + لعبة صفية + اختبار في خطوة واحدة.' },
+    { id: 'assessment-and-curriculum', icon: SVG_ICONS.checkSquare, badge: 'Word + HTML5', title: 'بنك أسئلة واختبار', desc: 'اختبار متدرج وفق هرم بلوم مع نموذج الإجابة وتصحيح إلكتروني فوري.' },
+    { id: 'animated-pptx', icon: SVG_ICONS.presentation, badge: 'PPTX RTL', title: 'عرض تقديمي متحرك', desc: '7 شرائح عربية احترافية تظهر بالتتابع عند النقر على السبورة الذكية.' },
+    { id: 'interactive-activities', icon: SVG_ICONS.gamepad, badge: 'HTML5 أوفلاين', title: 'لعبة صفية تفاعلية', desc: 'عجلة الحظ، صناديق المفاجآت، سباق الفرق، والمطابقة للسبورات الذكية.' },
+    { id: 'differentiation', icon: SVG_ICONS.sliders, badge: '3 مسارات', title: 'نشاط فروق فردية', desc: 'ورقة عمل وأنشطة مخصّصة لمسار البداية، الإتقان، ومسار التحدي للمتفوقين.' },
+    { id: 'educational-visuals', icon: SVG_ICONS.image, badge: 'PNG عالي الدقة', title: 'إنفوجرافيك وخرائط مفاهيم', desc: 'ملصقات وبطاقات تعليمية عربية نقية جاهزة للطباعة أو العرض.' },
+    { id: 'voice-and-songs', icon: SVG_ICONS.music, badge: 'مشكّل + TTS', title: 'نشيد وتعليق صوتي', desc: 'أناشيد تعليمية موزونة وقصص عدنية وتعليق صوتي مشكّل مع استماع فوري.' },
+    { id: 'video-montage', icon: SVG_ICONS.film, badge: '8 أساليب + WebM', title: 'مونتاج فيديو تعليمي', desc: 'توليد معاينة وتسجيل فيديو تعليمي بـ 8 أساليب احترافية جاهزة.' }
+  ];
+
+  function initStudioHub() {
+    const grid = $('studioHubGrid');
+    if (!grid) return;
+    grid.innerHTML = STUDIO_TEMPLATES.map((t) => `
+      <button class="studio-hub-card" type="button" data-studio-tpl="${t.id}">
+        <div class="starter-card-top">
+          <span class="starter-icon-box">${t.icon}</span>
+          <span class="artifact-badge">${t.badge}</span>
+        </div>
+        <h3>${t.title}</h3>
+        <p>${t.desc}</p>
+      </button>
+    `).join('');
+
+    grid.querySelectorAll('[data-studio-tpl]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeStudioTemplate = btn.getAttribute('data-studio-tpl');
+        const tpl = STUDIO_TEMPLATES.find((x) => x.id === activeStudioTemplate) || STUDIO_TEMPLATES[0];
+        const ctx = getContext();
+        $('studioSheetTitle').textContent = tpl.title;
+        $('qsSubject').value = ctx.subject;
+        $('qsGrade').value = ctx.grade;
+        $('qsLesson').value = ctx.lesson;
+        $('qsNotes').value = ctx.content;
+        openSheet('studioQuickSheet');
+      });
+    });
+
+    $('closeStudioSheetBtn').onclick = () => closeSheet('studioQuickSheet');
+    $('cancelStudioSheetBtn').onclick = () => closeSheet('studioQuickSheet');
+    $('studioQuickSheet').addEventListener('click', (e) => { if (e.target === $('studioQuickSheet')) closeSheet('studioQuickSheet'); });
+
+    $('runStudioSheetBtn').onclick = async () => {
+      const subject = $('qsSubject').value;
+      const grade = $('qsGrade').value.trim() || 'الصف الخامس الأساسي';
+      const lesson = $('qsLesson').value.trim() || 'درس نموذجي';
+      const notes = $('qsNotes').value.trim();
+      setContext({
+        subject,
+        grade,
+        lesson,
+        content: notes || `المفهوم الأول في ${lesson}: التعريف الأساسي وفق المنهج اليمني (عدن).\nالمفهوم الثاني في ${lesson}: أمثلة تطبيقية من بيئة عدن.\nالمفهوم الثالث في ${lesson}: الاستنتاج والمهارات العملية.`
+      });
+      const ctx = getContext();
+      closeSheet('studioQuickSheet');
+
+      // Save straight to offline IndexedDB Library
+      const plan = G.generateLessonPlan(ctx);
+      await LibDB.saveItem({
+        title: `${lesson} (${(STUDIO_TEMPLATES.find((x) => x.id === activeStudioTemplate) || {}).title || 'درس'})`,
+        subject: ctx.subject,
+        grade: ctx.grade,
+        category: activeStudioTemplate === 'bundle' || activeStudioTemplate === 'differentiation' ? 'lesson-planner' : activeStudioTemplate,
+        content: plan.markdown,
+        ctx
+      });
+
+      if (activeStudioTemplate === 'bundle') {
+        switchAppTab('chat');
+        sendMessage(`حضّري حزمة درس متكاملة لدرس ${lesson} لمادة ${subject} (${grade})`);
+      } else if (activeStudioTemplate === 'differentiation') {
+        openCanvas('lesson-planner');
+        toast('تم توليد نشاط الفروق الفردية وحفظه في مكتبتي');
+      } else {
+        openCanvas(activeStudioTemplate);
+        toast('تم التوليد والحفظ التلقائي في مكتبتي (أوفلاين)');
+      }
+    };
+  }
+
+  // ==================== TAB 3: OFFLINE LIBRARY (مكتبتي — IndexedDB) ====================
+  async function renderOfflineLibrary() {
+    const grid = $('offlineLibraryGrid');
+    if (!grid) return;
+    const all = await LibDB.listItems();
+
+    // Sync grade filter options dynamically
+    const gradeSel = $('libGradeFilter');
+    const prevGrade = gradeSel.value;
+    const uniqueGrades = [...new Set(all.map((x) => x.grade).filter(Boolean))];
+    gradeSel.innerHTML = `<option value="">جميع الصفوف</option>` + uniqueGrades.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
+    if (uniqueGrades.includes(prevGrade)) gradeSel.value = prevGrade;
+
+    const q = ($('libSearchInput').value || '').trim().toLowerCase();
+    const subj = $('libSubjectFilter').value;
+    const grd = gradeSel.value;
+
+    const filtered = all.filter((it) => {
+      if (subj && it.subject !== subj) return false;
+      if (grd && it.grade !== grd) return false;
+      if (q && !(String(it.title || '').toLowerCase().includes(q) || String(it.content || '').toLowerCase().includes(q))) return false;
+      return true;
+    });
+
+    if (!filtered.length) {
+      grid.innerHTML = `
+        <div class="settings-card" style="grid-column:1/-1;text-align:center;padding:28px 18px;">
+          <p style="margin:0;color:var(--text-secondary);">لا توجد دروس محفوظة مطابقة بعد. اضغط <strong>حفظ في مكتبتي</strong> على أي رد أو استخدم <strong>أدوات المعلم السريعة</strong> لحفظ دروسك أوفلاين هنا.</p>
+        </div>
+      `;
+      return;
+    }
+
+    grid.innerHTML = filtered.map((it) => `
+      <div class="artifact-card">
+        <div class="artifact-head">
+          <div class="artifact-title">${SVG_ICONS.fileText}<span>${escapeHtml(it.title)}</span></div>
+          <span class="artifact-badge">${escapeHtml(it.subject)}</span>
+        </div>
+        <p class="artifact-desc">${escapeHtml(it.grade)} · ${new Date(it.updatedAt || Date.now()).toLocaleDateString('ar-YE')}</p>
+        <div class="artifact-actions">
+          <button class="btn btn-primary btn-sm" type="button" data-lib-edit="${it.id}">${SVG_ICONS.edit}<span>معاينة / تعديل</span></button>
+          <button class="btn btn-ghost btn-sm" type="button" data-lib-share="${it.id}">${SVG_ICONS.share}<span>مشاركة</span></button>
+          <button class="btn btn-ghost btn-sm" type="button" data-lib-del="${it.id}" aria-label="حذف">${SVG_ICONS.trash}</button>
+        </div>
+      </div>
+    `).join('');
+
+    grid.querySelectorAll('[data-lib-edit]').forEach((btn) => {
+      btn.onclick = () => {
+        const found = all.find((x) => x.id === btn.getAttribute('data-lib-edit'));
+        if (!found) return;
+        editingLibItem = found;
+        $('libEditTitleInput').value = found.title || '';
+        $('libEditContentInput').value = found.content || '';
+        openSheet('libEditSheet');
+      };
+    });
+
+    grid.querySelectorAll('[data-lib-share]').forEach((btn) => {
+      btn.onclick = async () => {
+        const found = all.find((x) => x.id === btn.getAttribute('data-lib-share'));
+        if (!found) return;
+        await Native.shareText({ title: found.title, text: found.content });
+        toast('تمت مشاركة المورد التعليمي');
+      };
+    });
+
+    grid.querySelectorAll('[data-lib-del]').forEach((btn) => {
+      btn.onclick = async () => {
+        await LibDB.deleteItem(btn.getAttribute('data-lib-del'));
+        renderOfflineLibrary();
+        toast('تم حذف المورد من المكتبة');
+      };
+    });
+  }
+
+  function initLibraryModule() {
+    $('libSearchInput').oninput = renderOfflineLibrary;
+    $('libSubjectFilter').onchange = renderOfflineLibrary;
+    $('libGradeFilter').onchange = renderOfflineLibrary;
+
+    $('addManualLibBtn').onclick = async () => {
+      const ctx = getContext();
+      const plan = G.generateLessonPlan(ctx);
+      await LibDB.saveItem({
+        title: `خطة درس: ${ctx.lesson}`,
+        subject: ctx.subject,
+        grade: ctx.grade,
+        category: 'lesson-planner',
+        content: plan.markdown,
+        ctx
+      });
+      renderOfflineLibrary();
+      toast(`تم حفظ «${ctx.lesson}» في مكتبتي`);
+    };
+
+    $('closeLibEditBtn').onclick = () => closeSheet('libEditSheet');
+    $('libEditSheet').addEventListener('click', (e) => { if (e.target === $('libEditSheet')) closeSheet('libEditSheet'); });
+
+    $('libEditSaveBtn').onclick = async () => {
+      if (!editingLibItem) return;
+      editingLibItem.title = $('libEditTitleInput').value.trim() || editingLibItem.title;
+      editingLibItem.content = $('libEditContentInput').value;
+      await LibDB.saveItem(editingLibItem);
+      closeSheet('libEditSheet');
+      renderOfflineLibrary();
+      toast('تم حفظ التعديلات محلياً');
+    };
+
+    $('libEditShareBtn').onclick = async () => {
+      if (!editingLibItem) return;
+      await Native.shareText({ title: $('libEditTitleInput').value, text: $('libEditContentInput').value });
+      toast('تمت المشاركة');
+    };
+
+    $('libEditDocxBtn').onclick = async () => {
+      const title = $('libEditTitleInput').value.trim() || 'درس';
+      const lines = $('libEditContentInput').value.split(/\r?\n/).filter(Boolean);
+      const docxBytes = XML.buildDocxBytes({
+        title,
+        subtitle: 'مدارس سماء عدن الأهلية النموذجية · المنهج اليمني (عدن)',
+        sections: [{ heading: 'المحتوى التعليمي', paragraphs: lines }]
+      });
+      await saveOutputFile('lessons', `${G.safeSlug(title)}.docx`, docxBytes, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', true);
+    };
+  }
+
+  // ==================== TAB 4: SETTINGS & JSON BACKUP ====================
+  function initSettingsModule() {
+    $('openEngineFromSettingsBtn').onclick = () => $('openAiSettingsBtn').click();
+    $('quickOfflineSwitchBtn').onclick = () => {
+      aiConfig = { provider: 'builtin', apiKey: '', model: '', endpoint: '' };
+      saveAiConfig();
+      updateEngineStatusPill();
+      toast('تم التفعيل على المحرك المدمج (أوفلاين)');
+    };
+    $('openInstallGuideFromSettingsBtn').onclick = () => openSheet('mobileAppModal');
+
+    document.querySelectorAll('#themeSegmented .seg-btn').forEach((btn) => {
+      btn.onclick = () => {
+        const mode = btn.getAttribute('data-set-theme');
+        if (mode === 'smartboard') {
+          document.body.classList.toggle('smartboard-mode');
+          syncSettingsControls();
+          toast('تم تبديل وضع السبورة الذكية');
+        } else {
+          document.body.classList.remove('smartboard-mode');
+          applyTheme(mode === 'dark');
+        }
+      };
+    });
+
+    document.querySelectorAll('#fontSizeSegmented .seg-btn').forEach((btn) => {
+      btn.onclick = () => applyFontSize(btn.getAttribute('data-font-size'));
+    });
+
+    // Export Full JSON Backup (Chats + IndexedDB Library + Context)
+    $('exportBackupJsonBtn').onclick = async () => {
+      const library = await LibDB.listItems();
+      const backupObj = {
+        app: 'Sama AI - Sama Aden Schools',
+        version: '2.0.0',
+        exportedAt: new Date().toISOString(),
+        context: getContext(),
+        conversations,
+        library
+      };
+      const jsonStr = JSON.stringify(backupObj, null, 2);
+      const stamp = new Date().toISOString().slice(0, 10);
+      await saveOutputFile('lessons', `sama-ai-backup-${stamp}.json`, jsonStr, 'application/json', false);
+    };
+
+    // Import JSON Backup
+    $('importBackupJsonInput').onchange = async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      try {
+        const parsed = JSON.parse(await f.text());
+        if (parsed.context) setContext(parsed.context);
+        if (Array.isArray(parsed.conversations) && parsed.conversations.length) {
+          conversations = parsed.conversations;
+          activeChatId = conversations[0].id;
+          saveConversations();
+          renderSidebarChats();
+          renderChatArea();
+        }
+        if (Array.isArray(parsed.library)) {
+          await LibDB.replaceAllItems(parsed.library);
+          renderOfflineLibrary();
+        }
+        toast('تمت استعادة النسخة الاحتياطية بنجاح!');
+      } catch (err) {
+        toast('تعذّر قراءة ملف النسخة الاحتياطية — تأكد من أنه ملف JSON سليم.');
+      }
+      e.target.value = '';
+    };
+  }
+
+  // ==================== FILE ATTACHMENT & DESKTOP DRAG-AND-DROP ====================
+  async function handleAttachedFile(file) {
+    if (!file) return;
+    const baseName = file.name.replace(/\.[^.]+$/, '');
+    if (file.type && file.type.startsWith('image/')) {
+      setContext({ lesson: baseName });
+      toast(`تم إرفاق الصورة «${file.name}»`);
+      sendMessage(`تم إرفاق صورة للدرس «${baseName}» — ساعديني في تحضير شرح مبسط وأسئلة تفاعلية للطلاب حوله`);
+      return;
+    }
+    if (file.name.toLowerCase().endsWith('.pdf')) {
+      setContext({ lesson: baseName });
+      toast(`تم إرفاق ملف PDF «${file.name}»`);
+      sendMessage(`حلّلي درس «${baseName}» المرفق بصيغة PDF وأنشئي خطة درس واختباراً مع نموذج الإجابة`);
+      return;
+    }
+    try {
+      const text = await file.text();
+      setContext({ lesson: baseName, content: text.trim().slice(0, 1800) });
+      toast(`تم إرفاق وتحليل «${file.name}»`);
+      sendMessage(`حلّلي محتوى الدرس المرفق «${baseName}» وأنشئي خطة درس وعرضاً متحركاً واختباراً`);
+    } catch (e) {
+      toast('تعذر قراءة الملف المرفق');
+    }
+  }
+
+  function initDragAndDrop() {
+    const overlay = $('dropOverlay');
+    if (!overlay) return;
+    let dragCounter = 0;
+    window.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragCounter++;
+      overlay.classList.add('active');
+    });
+    window.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dragCounter = Math.max(0, dragCounter - 1);
+      if (dragCounter === 0) overlay.classList.remove('active');
+    });
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      overlay.classList.remove('active');
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) handleAttachedFile(f);
+    });
+  }
+
+  // ==================== CANVAS SIDE DRAWER ====================
   function openCanvas(toolId, artOpts = {}) {
+    closeMobileSidebarIfNeeded();
     $('samaShell').classList.add('canvas-open');
     const ctx = getContext();
     const body = $('canvasBody');
@@ -862,29 +1429,29 @@
 
     if (toolId === 'lesson-planner') {
       const plan = G.generateLessonPlan(ctx);
-      titleEl.innerHTML = `<span>📋</span> خطة الدرس — ${escapeHtml(ctx.lesson)}`;
+      titleEl.innerHTML = `${SVG_ICONS.fileText}<span>خطة الدرس — ${escapeHtml(ctx.lesson)}</span>`;
       body.innerHTML = `
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-emerald" id="cvExportDocx">📄 تصدير Word (.docx)</button>
-          <button class="btn btn-ghost" id="cvExportMd">📝 تصدير Markdown</button>
-          <button class="btn btn-ghost" onclick="window.print()">🖨️ طباعة / PDF</button>
+          <button class="btn btn-primary btn-sm" id="cvExportDocx">${SVG_ICONS.download}<span>تصدير Word (.docx)</span></button>
+          <button class="btn btn-ghost btn-sm" id="cvExportMd"><span>تصدير Markdown</span></button>
+          <button class="btn btn-ghost btn-sm" onclick="window.print()">${SVG_ICONS.printer}<span>طباعة / PDF</span></button>
         </div>
         <div class="doc-paper">
           <div class="doc-banner">
-            <h3 style="margin:0 0 6px;">خطة تحضير درس: ${escapeHtml(ctx.lesson)}</h3>
-            <small>${escapeHtml(ctx.school)} • ${escapeHtml(ctx.subject)} • ${escapeHtml(ctx.grade)} • ${ctx.duration} دقيقة</small>
+            <h3 style="margin:0 0 4px;font-size:1.05rem;">خطة تحضير درس: ${escapeHtml(ctx.lesson)}</h3>
+            <small>${escapeHtml(ctx.school)} · ${escapeHtml(ctx.subject)} · ${escapeHtml(ctx.grade)} · ${ctx.duration} دقيقة</small>
           </div>
-          <h4 style="color:#0f4c5c;margin:0 0 6px;">🎯 الأهداف السلوكية القابلة للقياس</h4>
+          <h4 style="color:#163A5F;margin:0 0 6px;">الأهداف السلوكية القابلة للقياس</h4>
           <ul style="margin-top:0;">${plan.objectives.map((o) => `<li>${escapeHtml(o)}</li>`).join('')}</ul>
-          <h4 style="color:#0f4c5c;margin:10px 0 6px;">⏱️ سير الدرس بالدقائق</h4>
+          <h4 style="color:#163A5F;margin:10px 0 6px;">سير الدرس بالدقائق</h4>
           <table class="styled-table">
             <thead><tr><th>المرحلة</th><th>دور المعلم</th><th>دور الطالب</th><th>المحتوى</th></tr></thead>
             <tbody>${plan.timeline.map((r) => `<tr><td><strong>${escapeHtml(r[0])}</strong></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(r[2])}</td><td style="white-space:pre-line;">${escapeHtml(r[3])}</td></tr>`).join('')}</tbody>
           </table>
-          <h4 style="color:#0f4c5c;margin:10px 0 6px;">🌟 الفروق الفردية</h4>
-          <p style="margin:4px 0;"><strong>🌱</strong> ${escapeHtml(plan.diff.support)}</p>
-          <p style="margin:4px 0;"><strong>🚀</strong> ${escapeHtml(plan.diff.core)}</p>
-          <p style="margin:4px 0;"><strong>👑</strong> ${escapeHtml(plan.diff.challenge)}</p>
+          <h4 style="color:#163A5F;margin:10px 0 6px;">الفروق الفردية</h4>
+          <p style="margin:4px 0;"><strong>مسار البداية:</strong> ${escapeHtml(plan.diff.support)}</p>
+          <p style="margin:4px 0;"><strong>مسار الإتقان:</strong> ${escapeHtml(plan.diff.core)}</p>
+          <p style="margin:4px 0;"><strong>مسار التحدي:</strong> ${escapeHtml(plan.diff.challenge)}</p>
         </div>
       `;
       $('cvExportDocx').onclick = () => saveOutputFile('lessons', `خطة_${G.safeSlug(ctx.lesson)}.docx`, XML.buildDocxBytes(plan.docxSpec), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', true);
@@ -893,19 +1460,19 @@
       currentDeck = G.generateSlideDeck(ctx);
       currentSlideIdx = 0;
       revealedCount = 1;
-      titleEl.innerHTML = `<span>📊</span> العرض المتحرك PPTX — ${escapeHtml(ctx.lesson)}`;
+      titleEl.innerHTML = `${SVG_ICONS.presentation}<span>العرض المتحرك PPTX — ${escapeHtml(ctx.lesson)}</span>`;
       body.innerHTML = `
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-gold" id="cvExportPptx">📥 تصدير PowerPoint (.pptx) متحرك</button>
-          <button class="btn btn-primary" id="cvNextClick">👆 النقرة التالية</button>
-          <button class="btn btn-ghost" id="cvRevealAll">👁️ إظهار الكل</button>
-          <button class="btn btn-ghost" id="cvResetSlide">🔄 إعادة الحركة</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" id="cvExportPptx">${SVG_ICONS.download}<span>تصدير PowerPoint (.pptx)</span></button>
+          <button class="btn btn-ghost btn-sm" id="cvNextClick"><span>النقرة التالية</span></button>
+          <button class="btn btn-ghost btn-sm" id="cvRevealAll"><span>إظهار الكل</span></button>
+          <button class="btn btn-ghost btn-sm" id="cvResetSlide">${SVG_ICONS.refresh}<span>إعادة</span></button>
         </div>
         <div class="slide-stage" id="cvSlideStage"></div>
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <button class="btn btn-ghost btn-sm" id="cvSlidePrev">◀ السابقة</button>
-          <span id="cvSlideCounter" dir="ltr" style="font-weight:800;color:var(--cyan);">1 / ${currentDeck.slides.length}</span>
-          <button class="btn btn-ghost btn-sm" id="cvSlideNext">التالية ▶</button>
+          <button class="btn btn-ghost btn-sm" id="cvSlidePrev">السابقة</button>
+          <span id="cvSlideCounter" dir="ltr" style="font-weight:700;color:var(--accent-navy);">1 / ${currentDeck.slides.length}</span>
+          <button class="btn btn-ghost btn-sm" id="cvSlideNext">التالية</button>
         </div>
       `;
       const drawSlide = () => {
@@ -914,29 +1481,29 @@
         const st = $('cvSlideStage');
         const isCover = s.layout === 'cover';
         st.style.background = isCover ? `linear-gradient(135deg,${pal.primary},${pal.primaryLight})` : pal.bg;
-        st.style.color = isCover ? '#fff' : '#16242b';
+        st.style.color = isCover ? '#fff' : '#0F172A';
         if (isCover) {
           st.innerHTML = `
             <div style="text-align:center;margin:auto 0;">
-              <span style="display:inline-block;background:${pal.accent};color:#132830;padding:4px 14px;border-radius:999px;font-weight:800;font-size:0.8rem;margin-bottom:10px;">${escapeHtml(s.tag)}</span>
-              <h3 style="margin:0 0 8px;font-size:1.5rem;color:#fff;">${escapeHtml(s.title)}</h3>
-              <p class="slide-reveal-item ${revealedCount >= 1 ? 'shown' : ''}" style="font-size:0.95rem;white-space:pre-line;color:#e3f2f5;margin:0;">${escapeHtml(s.subtitle)}</p>
+              <span style="display:inline-block;background:${pal.accent};color:#fff;padding:4px 12px;border-radius:999px;font-weight:600;font-size:0.78rem;margin-bottom:10px;">${escapeHtml(s.tag)}</span>
+              <h3 style="margin:0 0 8px;font-size:1.35rem;color:#fff;">${escapeHtml(s.title)}</h3>
+              <p class="slide-reveal-item ${revealedCount >= 1 ? 'shown' : ''}" style="font-size:0.88rem;white-space:pre-line;color:#E2E8F0;margin:0;">${escapeHtml(s.subtitle)}</p>
             </div>
-            <div style="text-align:center;color:#f6d58e;font-size:0.8rem;font-weight:700;">${escapeHtml(s.footer)}</div>
+            <div style="text-align:center;color:#F8FAFC;font-size:0.75rem;opacity:0.85;">${escapeHtml(s.footer)}</div>
           `;
         } else {
           const itemsHtml = s.items.map((it, i) => `
-            <div class="slide-reveal-item ${i < revealedCount ? 'shown' : ''}" style="background:${i === 2 && s.layout === 'qa' ? '#1b8a5a' : '#fff'};color:${i === 2 && s.layout === 'qa' ? '#fff' : '#16242b'};border-right:4px solid ${pal.accent};padding:8px 12px;border-radius:10px;font-size:0.85rem;font-weight:700;white-space:pre-line;">
+            <div class="slide-reveal-item ${i < revealedCount ? 'shown' : ''}" style="background:${i === 2 && s.layout === 'qa' ? '#15803D' : '#fff'};color:${i === 2 && s.layout === 'qa' ? '#fff' : '#0F172A'};border-right:3px solid ${pal.accent};padding:7px 11px;border-radius:8px;font-size:0.82rem;font-weight:600;white-space:pre-line;">
               ${escapeHtml(it)}
             </div>
           `).join('');
           st.innerHTML = `
-            <div style="background:${pal.primary};color:#fff;margin:-20px -24px 10px;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:0.96rem;">${escapeHtml(s.title)}</strong>
-              <span dir="ltr" style="background:${pal.accent};color:#132830;padding:2px 9px;border-radius:999px;font-size:0.74rem;font-weight:800;">${currentSlideIdx + 1} / ${currentDeck.slides.length}</span>
+            <div style="background:${pal.primary};color:#fff;margin:-16px -20px 10px;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:0.9rem;">${escapeHtml(s.title)}</strong>
+              <span dir="ltr" style="background:rgba(255,255,255,0.18);color:#fff;padding:2px 9px;border-radius:999px;font-size:0.72rem;font-weight:700;">${currentSlideIdx + 1} / ${currentDeck.slides.length}</span>
             </div>
-            <div style="display:flex;flex-direction:column;gap:7px;">${itemsHtml}</div>
-            <div style="font-size:0.74rem;color:#526570;display:flex;justify-content:space-between;margin-top:6px;">
+            <div style="display:flex;flex-direction:column;gap:6px;">${itemsHtml}</div>
+            <div style="font-size:0.72rem;color:#475569;display:flex;justify-content:space-between;margin-top:6px;">
               <span>${escapeHtml(s.footer)}</span>
               <span dir="ltr">${Math.min(revealedCount, s.items.length)} / ${s.items.length}</span>
             </div>
@@ -957,16 +1524,16 @@
       $('cvExportPptx').onclick = () => saveOutputFile('presentations', `عرض_${G.safeSlug(ctx.lesson)}.pptx`, XML.buildPptxBytes(currentDeck), 'application/vnd.openxmlformats-officedocument.presentationml.presentation', true);
     } else if (toolId === 'interactive-activities') {
       const gType = artOpts.gameType || 'wheel';
-      titleEl.innerHTML = `<span>🎮</span> الألعاب التفاعلية (HTML5) — ${escapeHtml(ctx.lesson)}`;
+      titleEl.innerHTML = `${SVG_ICONS.gamepad}<span>الألعاب التفاعلية — ${escapeHtml(ctx.lesson)}</span>`;
       body.innerHTML = `
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <select id="cvGameType" class="icon-btn">
-            <option value="wheel" ${gType === 'wheel' ? 'selected' : ''}>🎡 عجلة الحظ</option>
-            <option value="boxes" ${gType === 'boxes' ? 'selected' : ''}>🎁 صناديق المفاجآت</option>
-            <option value="race" ${gType === 'race' ? 'selected' : ''}>🏆 سباق الفرق</option>
-            <option value="match" ${gType === 'match' ? 'selected' : ''}>🧩 المطابقة</option>
+            <option value="wheel" ${gType === 'wheel' ? 'selected' : ''}>عجلة الحظ</option>
+            <option value="boxes" ${gType === 'boxes' ? 'selected' : ''}>صناديق المفاجآت</option>
+            <option value="race" ${gType === 'race' ? 'selected' : ''}>سباق الفرق</option>
+            <option value="match" ${gType === 'match' ? 'selected' : ''}>المطابقة والتصنيف</option>
           </select>
-          <button class="btn btn-emerald" id="cvExportGame">💾 تصدير ملف HTML5 للسبورة</button>
+          <button class="btn btn-primary btn-sm" id="cvExportGame">${SVG_ICONS.download}<span>تصدير HTML5 للسبورة</span></button>
         </div>
         <iframe class="canvas-preview-frame" id="cvGameFrame" title="معاينة اللعبة"></iframe>
       `;
@@ -979,17 +1546,17 @@
       $('cvGameType').onchange = loadG;
       $('cvExportGame').onclick = () => saveOutputFile('activities', `لعبة_${$('cvGameType').value}_${G.safeSlug(ctx.lesson)}.html`, loadG(), 'text/html', false);
     } else if (toolId === 'educational-visuals') {
-      titleEl.innerHTML = `<span>🎨</span> الصور والإنفوجرافيك — ${escapeHtml(ctx.lesson)}`;
+      titleEl.innerHTML = `${SVG_ICONS.image}<span>الصور والإنفوجرافيك — ${escapeHtml(ctx.lesson)}</span>`;
       body.innerHTML = `
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <select id="cvVisType" class="icon-btn">
-            <option value="infographic">📊 إنفوجرافيك الدرس</option>
-            <option value="concept-map">🧠 خريطة مفاهيم</option>
-            <option value="poster">🖼️ ملصق صفي</option>
-            <option value="flashcard">🃏 بطاقة بصرية</option>
+            <option value="infographic">إنفوجرافيك الدرس</option>
+            <option value="concept-map">خريطة مفاهيم</option>
+            <option value="poster">ملصق صفي</option>
+            <option value="flashcard">بطاقة بصرية</option>
           </select>
-          <button class="btn btn-emerald" id="cvExportPng">📥 تحميل PNG عالي الدقة</button>
-          <button class="btn btn-ghost" id="cvCopyVisPrompt">📋 نسخ أمر AI</button>
+          <button class="btn btn-primary btn-sm" id="cvExportPng">${SVG_ICONS.download}<span>تحميل PNG</span></button>
+          <button class="btn btn-ghost btn-sm" id="cvCopyVisPrompt">${SVG_ICONS.copy}<span>نسخ أمر الصور</span></button>
         </div>
         <div class="canvas-media-box"><canvas id="cvVisCanvas" width="1280" height="720"></canvas></div>
         <div class="prompt-code" id="cvVisPrompt"></div>
@@ -1000,7 +1567,7 @@
       };
       drawV();
       $('cvVisType').onchange = drawV;
-      $('cvCopyVisPrompt').onclick = () => navigator.clipboard.writeText($('cvVisPrompt').textContent).then(() => toast('📋 تم نسخ أمر توليد الصورة!'));
+      $('cvCopyVisPrompt').onclick = () => navigator.clipboard.writeText($('cvVisPrompt').textContent).then(() => toast('تم نسخ أمر توليد الصورة'));
       $('cvExportPng').onclick = () => {
         const bin = atob($('cvVisCanvas').toDataURL('image/png').split(',')[1]);
         const bytes = new Uint8Array(bin.length);
@@ -1009,21 +1576,21 @@
       };
     } else if (toolId === 'voice-and-songs') {
       const aMode = artOpts.audioMode || 'voiceover';
-      titleEl.innerHTML = `<span>🎙️</span> الصوتيات والأناشيد — ${escapeHtml(ctx.lesson)}`;
+      titleEl.innerHTML = `${SVG_ICONS.music}<span>الصوتيات والأناشيد — ${escapeHtml(ctx.lesson)}</span>`;
       body.innerHTML = `
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <select id="cvAudioMode" class="icon-btn">
-            <option value="voiceover" ${aMode === 'voiceover' ? 'selected' : ''}>🎙️ تعليق صوتي مشكّل</option>
-            <option value="song" ${aMode === 'song' ? 'selected' : ''}>🎵 نشيد تعليمي موزون</option>
-            <option value="story" ${aMode === 'story' ? 'selected' : ''}>📖 قصة من بيئة عدن</option>
+            <option value="voiceover" ${aMode === 'voiceover' ? 'selected' : ''}>تعليق صوتي مشكّل</option>
+            <option value="song" ${aMode === 'song' ? 'selected' : ''}>نشيد تعليمي موزون</option>
+            <option value="story" ${aMode === 'story' ? 'selected' : ''}>قصة من بيئة عدن</option>
           </select>
-          <button class="btn btn-gold" id="cvSpeakBtn">▶️ استماع فوري</button>
-          <button class="btn btn-ghost" id="cvStopSpeakBtn">⏹️ إيقاف</button>
-          <button class="btn btn-emerald" id="cvSaveAudioBtn">💾 حفظ النص (.md)</button>
+          <button class="btn btn-primary btn-sm" id="cvSpeakBtn">${SVG_ICONS.play}<span>استماع</span></button>
+          <button class="btn btn-ghost btn-sm" id="cvStopSpeakBtn">${SVG_ICONS.stop}<span>إيقاف</span></button>
+          <button class="btn btn-ghost btn-sm" id="cvSaveAudioBtn">${SVG_ICONS.download}<span>حفظ النص</span></button>
         </div>
-        <h4 style="margin:6px 0 0;color:var(--cyan);">🎬 نسخة الإخراج والأداء الصوتي</h4>
+        <h4 style="margin:4px 0 0;font-size:0.85rem;color:var(--text-secondary);">نسخة الإخراج والأداء الصوتي</h4>
         <div class="prompt-code" id="cvAudioDirected"></div>
-        <h4 style="margin:6px 0 0;color:var(--gold);">🔊 النسخة الصافية لمحركات TTS</h4>
+        <h4 style="margin:4px 0 0;font-size:0.85rem;color:var(--text-secondary);">النسخة الصافية لمحركات TTS</h4>
         <div class="prompt-code" id="cvAudioClean"></div>
       `;
       const drawA = () => {
@@ -1041,7 +1608,7 @@
         const u = new SpeechSynthesisUtterance(res.clean);
         u.lang = 'ar-SA'; u.rate = res.rate || 1;
         window.speechSynthesis.speak(u);
-        toast('🔊 جاري تشغيل المعاينة الصوتية...');
+        toast('جاري تشغيل المعاينة الصوتية...');
       };
       $('cvStopSpeakBtn').onclick = () => { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); };
       $('cvSaveAudioBtn').onclick = () => {
@@ -1049,27 +1616,27 @@
         saveOutputFile('audio', `صوت_${$('cvAudioMode').value}_${G.safeSlug(ctx.lesson)}.md`, `# ${ctx.lesson}\n\n${res.directed}\n\n---\n\n${res.clean}`, 'text/markdown', false);
       };
     } else if (toolId === 'video-montage') {
-      titleEl.innerHTML = `<span>🎬</span> مونتاج الفيديو التعليمي — ${escapeHtml(ctx.lesson)}`;
+      titleEl.innerHTML = `${SVG_ICONS.film}<span>مونتاج الفيديو — ${escapeHtml(ctx.lesson)}</span>`;
       body.innerHTML = `
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-primary" id="cvPlayVid">▶️ معاينة الحركة</button>
-          <button class="btn btn-gold" id="cvRecVid">⏺️ تسجيل وتصدير (.webm)</button>
+          <button class="btn btn-primary btn-sm" id="cvPlayVid">${SVG_ICONS.play}<span>معاينة الحركة</span></button>
+          <button class="btn btn-ghost btn-sm" id="cvRecVid">${SVG_ICONS.download}<span>تسجيل وتصدير (.webm)</span></button>
         </div>
         <div class="canvas-media-box"><canvas id="cvVidCanvas" width="960" height="540"></canvas></div>
-        <div id="cvVidStatus" style="font-size:0.8rem;color:var(--text-muted);"></div>
-        <h4 style="margin:4px 0 0;color:var(--cyan);">اختر أسلوب المونتاج (8 أساليب جاهزة)</h4>
+        <div id="cvVidStatus" style="font-size:0.79rem;color:var(--text-secondary);"></div>
+        <h4 style="margin:2px 0 0;font-size:0.84rem;">أساليب المونتاج الجاهزة (8 أساليب)</h4>
         <div class="styles-mini-grid" id="cvVidStyles"></div>
-        <div style="background:var(--bg-glass);padding:12px;border-radius:12px;border:1px solid var(--border-subtle);">
-          <strong style="font-size:0.86rem;">🎞️ محلل أسلوب فيديو مخصص (custom_video_styles)</strong>
+        <div style="background:var(--bg-subtle);padding:12px;border-radius:12px;border:1px solid var(--border-hairline);">
+          <strong style="font-size:0.83rem;">محلل أسلوب فيديو مخصص</strong>
           <input type="file" id="cvCustomVid" accept="video/*" style="width:100%;margin-top:8px;" />
-          <div id="cvCustomOut" style="font-size:0.8rem;margin-top:6px;"></div>
-          <button class="btn btn-emerald btn-sm" id="cvSaveCustomStyle" style="display:none;margin-top:8px;">💾 حفظ ملف الأسلوب (.md)</button>
+          <div id="cvCustomOut" style="font-size:0.79rem;margin-top:6px;"></div>
+          <button class="btn btn-primary btn-sm" id="cvSaveCustomStyle" style="display:none;margin-top:8px;">حفظ ملف الأسلوب (.md)</button>
         </div>
       `;
       const renderGrid = () => {
         $('cvVidStyles').innerHTML = G.VIDEO_STYLES.map((st) => `
           <div class="style-chip ${selectedVideoStyle.id === st.id ? 'active' : ''}" data-vs="${st.id}">
-            <strong>${st.name}</strong> <span style="color:var(--gold);">(${st.ratio})</span>
+            <strong>${st.name}</strong> <span style="color:var(--accent-gold);">(${st.ratio})</span>
             <div class="swatch-row">${st.colors.map((c) => `<span class="swatch" style="background:${c};"></span>`).join('')}</div>
           </div>
         `).join('');
@@ -1100,14 +1667,14 @@
       $('cvRecVid').onclick = () => {
         const c = $('cvVidCanvas');
         if (!c.captureStream || typeof MediaRecorder === 'undefined') return toast('المتصفح لا يدعم تسجيل WebM.');
-        $('cvVidStatus').textContent = '⏺️ جاري تسجيل الفيديو التعليمي (7.5 ثوانٍ)...';
+        $('cvVidStatus').textContent = 'جاري تسجيل الفيديو التعليمي (7.5 ثوانٍ)...';
         const rec = new MediaRecorder(c.captureStream(30), { mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm' });
         const chunks = [];
         rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
         rec.onstop = async () => {
           const buf = new Uint8Array(await new Blob(chunks, { type: 'video/webm' }).arrayBuffer());
           await saveOutputFile('videos', `${G.safeSlug(ctx.lesson)}_${selectedVideoStyle.id}.webm`, buf, 'video/webm', true);
-          $('cvVidStatus').textContent = '✅ اكتمل تسجيل وتصدير الفيديو بنجاح!';
+          $('cvVidStatus').textContent = 'اكتمل تسجيل وتصدير الفيديو بنجاح.';
         };
         rec.start();
         animateVid(7500, () => rec.stop());
@@ -1121,7 +1688,7 @@
         v.src = URL.createObjectURL(f);
         v.onloadedmetadata = () => {
           const orient = v.videoHeight > v.videoWidth ? '9:16 (عمودي)' : '16:9 (أفقي)';
-          $('cvCustomOut').innerHTML = `الأبعاد: <strong>${v.videoWidth}×${v.videoHeight}</strong> (${orient}) • المدة: ${v.duration.toFixed(1)} ثانية`;
+          $('cvCustomOut').innerHTML = `الأبعاد: <strong>${v.videoWidth}×${v.videoHeight}</strong> (${orient}) · المدة: ${v.duration.toFixed(1)} ثانية`;
           lastCustomStyleReport = {
             fileName: `${G.safeSlug(f.name.replace(/\.[^.]+$/, ''))}_style.md`,
             markdown: `# أسلوب مخصص — ${f.name}\n- الأبعاد: ${v.videoWidth}x${v.videoHeight} (${orient})\n- المدة: ${v.duration.toFixed(1)}s\n`
@@ -1135,84 +1702,106 @@
       };
     } else if (toolId === 'assessment-and-curriculum') {
       const a = G.generateAssessment(ctx);
-      titleEl.innerHTML = `<span>📝</span> الاختبار وتحليل المنهج — ${escapeHtml(ctx.lesson)}`;
+      titleEl.innerHTML = `${SVG_ICONS.checkSquare}<span>الاختبار وتحليل المنهج — ${escapeHtml(ctx.lesson)}</span>`;
       body.innerHTML = `
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-emerald" id="cvAssDocx">📄 تصدير Word (.docx)</button>
-          <button class="btn btn-gold" id="cvAssQuiz">💻 اختبار إلكتروني HTML5</button>
-          <button class="btn btn-ghost" onclick="window.print()">🖨️ طباعة</button>
+          <button class="btn btn-primary btn-sm" id="cvAssDocx">${SVG_ICONS.download}<span>تصدير Word (.docx)</span></button>
+          <button class="btn btn-ghost btn-sm" id="cvAssQuiz"><span>اختبار إلكتروني HTML5</span></button>
+          <button class="btn btn-ghost btn-sm" onclick="window.print()">${SVG_ICONS.printer}<span>طباعة</span></button>
         </div>
         <div class="doc-paper">
           <div class="doc-banner">
             <h3 style="margin:0;">الاختبار التقويمي: ${escapeHtml(ctx.lesson)}</h3>
-            <small>${escapeHtml(ctx.subject)} • ${escapeHtml(ctx.grade)} • 10 درجات</small>
+            <small>${escapeHtml(ctx.subject)} · ${escapeHtml(ctx.grade)} · 10 درجات</small>
           </div>
           <p><strong>المفاهيم المستخرجة:</strong> ${a.analysis.concepts.join(' ، ')}</p>
           <table class="styled-table">
             <thead><tr><th>#</th><th>السؤال</th><th>بلوم</th><th>الدرجة</th></tr></thead>
             <tbody>${a.allQs.map((q, i) => `<tr><td>${i + 1}</td><td><strong>${escapeHtml(q.q)}</strong><br>${q.options.map((o, oi) => `(${['أ', 'ب', 'ج'][oi] || oi + 1}) ${escapeHtml(o)}`).join(' | ')}</td><td>${escapeHtml(q.bloom)}</td><td>${q.pts}</td></tr>`).join('')}</tbody>
           </table>
-          <h4 style="color:#1b8a5a;margin-bottom:4px;">✅ نموذج الإجابة</h4>
+          <h4 style="color:#15803D;margin-bottom:4px;">نموذج الإجابة</h4>
           <ul style="margin-top:0;">${a.allQs.map((q, i) => `<li><strong>س${i + 1}:</strong> ${escapeHtml(q.options[q.correct])} (${q.pts} درجات)</li>`).join('')}</ul>
         </div>
       `;
       $('cvAssDocx').onclick = () => saveOutputFile('assessments', `اختبار_${G.safeSlug(ctx.lesson)}.docx`, XML.buildDocxBytes(a.docxSpec), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', true);
       $('cvAssQuiz').onclick = () => saveOutputFile('assessments', `اختبار_إلكتروني_${G.safeSlug(ctx.lesson)}.html`, a.quizHtml, 'text/html', false);
-    } else if (toolId === 'library') {
-      titleEl.innerHTML = `<span>📂</span> مكتبة المخرجات والكتب (outputs/)`;
-      body.innerHTML = `<p style="color:var(--text-muted);">جاري تحميل قائمة الملفات المحفوظة...</p>`;
-      loadLibraryIntoCanvas(body);
     }
   }
 
-  async function loadLibraryIntoCanvas(body) {
-    if (!serverOnline) {
-      body.innerHTML = `<p style="color:var(--text-muted);">شغّل <strong>تشغيل_مساعد_المعلم.bat</strong> لاستعراض ملفات مجلد <code>outputs/</code> مباشرة هنا.</p>`;
+  // ==================== VOICE WAVEFORM, SLIDING PILLS, SHEETS ====================
+  function toggleVoiceDictation() {
+    const btn = $('voiceInputBtn');
+    const lbl = $('voiceBtnLabel');
+    if (activeRecognition) {
+      try { activeRecognition.stop(); } catch (e) {}
+      activeRecognition = null;
+      btn.classList.remove('recording');
+      if (lbl) lbl.textContent = 'صوت';
       return;
     }
-    try {
-      const r = await fetch('/api/outputs');
-      const data = await r.json();
-      const items = data.outputs || [];
-      body.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <strong>📦 الملفات المحفوظة (${items.length})</strong>
-          <button class="btn btn-ghost btn-sm" id="cvRefreshLib">🔄 تحديث</button>
-        </div>
-        ${items.length ? items.map((it) => `
-          <div class="artifact-card-3d">
-            <div class="artifact-head">
-              <strong style="font-size:0.86rem;word-break:break-word;">${escapeHtml(it.name)}</strong>
-              <span class="artifact-badge">${escapeHtml(it.category)}</span>
-            </div>
-            <small style="color:var(--text-muted);">${Math.max(1, Math.round(it.size / 1024))} KB • ${escapeHtml(it.modified)}</small>
-            <a class="btn btn-primary btn-sm" href="${it.url}" target="_blank" rel="noopener">📂 فتح / تحميل</a>
-          </div>
-        `).join('') : '<p style="color:var(--text-muted);">لا توجد ملفات محفوظة بعد.</p>'}
-      `;
-      const rb = $('cvRefreshLib');
-      if (rb) rb.onclick = () => loadLibraryIntoCanvas(body);
-    } catch (e) {
-      body.innerHTML = `<p style="color:var(--danger);">تعذر قراءة قائمة الملفات.</p>`;
-    }
-  }
 
-  // ==================== VOICE DICTATION ====================
-  function startVoiceDictation() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) return toast('المتصفح لا يدعم الإملاء الصوتي المباشر — اكتب طلبك مباشرة.');
+    if (!SR) {
+      btn.classList.add('recording');
+      if (lbl) lbl.textContent = 'استماع...';
+      toast('المتصفح لا يدعم الإملاء الصوتي المباشر — يمكنك الكتابة مباشرة.');
+      setTimeout(() => { btn.classList.remove('recording'); if (lbl) lbl.textContent = 'صوت'; }, 2000);
+      return;
+    }
+
     const rec = new SR();
+    activeRecognition = rec;
     rec.lang = 'ar-SA';
-    rec.onstart = () => toast('🎤 تحدث الآن بالعربية إلى سما AI...');
+    rec.onstart = () => { btn.classList.add('recording'); if (lbl) lbl.textContent = 'جاري الاستماع...'; };
     rec.onresult = (e) => {
       const txt = e.results[0][0].transcript;
       $('composerInput').value = ($('composerInput').value + ' ' + txt).trim();
+      updateSendBtnState();
     };
+    rec.onend = () => { activeRecognition = null; btn.classList.remove('recording'); if (lbl) lbl.textContent = 'صوت'; };
+    rec.onerror = () => { activeRecognition = null; btn.classList.remove('recording'); if (lbl) lbl.textContent = 'صوت'; };
     rec.start();
+  }
+
+  function updateSlidingIndicator() {
+    const rail = $('modePills');
+    const ind = $('modeSlidingIndicator');
+    const activePill = rail?.querySelector('.mode-pill.active');
+    if (!rail || !ind || !activePill) return;
+    ind.style.width = `${activePill.offsetWidth}px`;
+    ind.style.transform = `translateX(${activePill.offsetLeft}px)`;
+    ind.style.opacity = '1';
+  }
+
+  function updateEngineStatusPill() {
+    const lbl = $('engineStatusLabel');
+    const summary = $('settingsEngineSummary');
+    document.querySelectorAll('.engine-quick-item').forEach((b) => b.classList.remove('active'));
+
+    if (aiConfig.provider === 'builtin') {
+      if (lbl) lbl.textContent = 'أوفلاين';
+      if (summary) summary.textContent = 'المحرك المدمج الدائم (أوفلاين — دون مفتاح)';
+      document.querySelector('[data-quick-engine="builtin"]')?.classList.add('active');
+    } else if (aiConfig.provider === 'explabs') {
+      const isAuto = !aiConfig.model || aiConfig.model === 'auto-smart';
+      if (lbl) lbl.textContent = isAuto ? 'ذكي تلقائي' : aiConfig.model;
+      if (summary) summary.textContent = isAuto ? 'Experiential Labs · التوجيه الذكي (7 نماذج)' : `Experiential Labs · ${aiConfig.model}`;
+      if (isAuto) document.querySelector('[data-quick-engine="auto-smart"]')?.classList.add('active');
+    } else {
+      if (lbl) lbl.textContent = aiConfig.model || aiConfig.provider;
+      if (summary) summary.textContent = `${aiConfig.provider} · ${aiConfig.model || ''}`;
+    }
+
+    const hiddenSel = $('topbarModelSelect');
+    if (hiddenSel) {
+      hiddenSel.value = aiConfig.provider === 'builtin' ? 'builtin' : (aiConfig.provider === 'explabs' ? (aiConfig.model || 'auto-smart') : 'auto-smart');
+    }
   }
 
   function initAiSettingsModal() {
     loadAiConfig();
+    updateEngineStatusPill();
+
     const modal = $('aiSettingsModal');
     const provSel = $('aiProviderSelect');
     const keyInput = $('aiApiKeyInput');
@@ -1220,42 +1809,7 @@
     const epInput = $('aiEndpointInput');
     const helpBox = $('aiProviderHelp');
     const explabsPreset = $('explabsModelPreset');
-    const topbarModelSel = $('topbarModelSelect');
-
-    const syncTopbarModel = () => {
-      if (!topbarModelSel) return;
-      if (aiConfig.provider === 'explabs') {
-        topbarModelSel.value = (!aiConfig.model || aiConfig.model === 'auto-smart') ? 'auto-smart' : (EXPLABS_MODELS.includes(aiConfig.model) ? aiConfig.model : 'auto-smart');
-      } else if (aiConfig.provider === 'builtin') {
-        topbarModelSel.value = 'builtin';
-      } else {
-        topbarModelSel.value = 'auto-smart';
-      }
-    };
-    syncTopbarModel();
-
-    if (topbarModelSel) {
-      topbarModelSel.onchange = () => {
-        const val = topbarModelSel.value;
-        if (val === 'builtin') {
-          aiConfig.provider = 'builtin';
-          saveAiConfig();
-          toast('✦ تم التبديل إلى المحرك المدمج (يعمل دون إنترنت)');
-        } else {
-          aiConfig.provider = 'explabs';
-          aiConfig.model = val;
-          saveAiConfig();
-          if (!aiConfig.apiKey && !serverOnline) {
-            toast('✨ تم تفعيل الوضع الذكي — أدخل مفتاح EXPLABS_API_KEY من ⚙️ الذكاء الاصطناعي');
-            $('openAiSettingsBtn').click();
-          } else {
-            toast(val === 'auto-smart'
-              ? '✨ تم تفعيل الاختيار الذكي التلقائي لأفضل نموذج لكل طلب!'
-              : `🚀 تم التبديل السريع إلى النموذج: ${val}`);
-          }
-        }
-      };
-    }
+    const testRes = $('aiTestResult');
 
     const syncUi = (resetDefaults = false) => {
       const p = provSel.value;
@@ -1274,34 +1828,41 @@
       helpBox.textContent = def.help;
     };
 
-    if (explabsPreset) {
-      explabsPreset.onchange = () => {
-        modelInput.value = explabsPreset.value;
+    if (explabsPreset) explabsPreset.onchange = () => { modelInput.value = explabsPreset.value; };
+
+    document.querySelectorAll('.engine-quick-item[data-quick-engine]').forEach((btn) => {
+      btn.onclick = () => {
+        const mode = btn.getAttribute('data-quick-engine');
+        if (mode === 'builtin') { provSel.value = 'builtin'; syncUi(true); }
+        else { provSel.value = 'explabs'; modelInput.value = 'auto-smart'; syncUi(false); if (explabsPreset) explabsPreset.value = 'auto-smart'; }
+        document.querySelectorAll('.engine-quick-item').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
       };
-    }
+    });
 
     $('openAiSettingsBtn').onclick = () => {
       provSel.value = aiConfig.provider || 'builtin';
       keyInput.value = aiConfig.apiKey || '';
       modelInput.value = aiConfig.model || (PROVIDER_DEFAULTS[provSel.value]?.model || '');
       epInput.value = aiConfig.endpoint || (PROVIDER_DEFAULTS[provSel.value]?.endpoint || '');
+      testRes.style.display = 'none';
       syncUi(false);
-      modal.style.display = 'flex';
+      updateEngineStatusPill();
+      openSheet('aiSettingsModal');
     };
+
     provSel.onchange = () => syncUi(true);
-    $('closeAiSettingsBtn').onclick = () => { modal.style.display = 'none'; };
-    modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
+    $('closeAiSettingsBtn').onclick = () => closeSheet('aiSettingsModal');
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeSheet('aiSettingsModal'); });
+
     $('resetAiSettingsBtn').onclick = () => {
       aiConfig = { provider: 'builtin', apiKey: '', model: '', endpoint: '' };
       saveAiConfig();
-      syncTopbarModel();
-      provSel.value = 'builtin';
-      keyInput.value = '';
-      syncUi(true);
-      modal.style.display = 'none';
-      toast('✦ تم التفعيل على المحرك المدمج الدائم (لا يحتاج مفتاح API)');
+      updateEngineStatusPill();
+      closeSheet('aiSettingsModal');
+      toast('تم التفعيل على المحرك المدمج (أوفلاين)');
     };
-    const testRes = $('aiTestResult');
+
     $('testAiConnBtn').onclick = async () => {
       const tmpCfg = {
         provider: provSel.value,
@@ -1311,31 +1872,32 @@
       };
       testRes.style.display = 'block';
       if (tmpCfg.provider === 'builtin') {
-        testRes.style.background = 'rgba(16,185,129,0.18)';
-        testRes.style.color = '#6ee7b7';
-        testRes.textContent = '✅ المحرك المدمج الدائم جاهز ويعمل دون الحاجة لمفتاح API.';
+        testRes.style.background = 'rgba(21,128,61,0.12)';
+        testRes.style.color = 'var(--accent-emerald)';
+        testRes.textContent = 'المحرك المدمج الدائم جاهز ويعمل دون الحاجة لمفتاح API.';
         return;
       }
-      testRes.style.background = 'rgba(92,200,242,0.16)';
-      testRes.style.color = '#bae8fb';
-      testRes.textContent = '⏳ جاري اختبار الاتصال بـ ' + tmpCfg.model + '...';
+      testRes.style.background = 'var(--bg-subtle)';
+      testRes.style.color = 'var(--text-secondary)';
+      testRes.textContent = 'جاري اختبار الاتصال...';
       try {
         const resObj = await callExternalLlm('قل مرحباً باختصار من سما AI.', getContext(), tmpCfg);
         if (resObj && resObj.text) {
-          testRes.style.background = 'rgba(16,185,129,0.18)';
-          testRes.style.color = '#6ee7b7';
-          testRes.textContent = `✅ تم الاتصال بنجاح عبر (${resObj.modelUsed})! الرد: ` + resObj.text.slice(0, 95);
+          testRes.style.background = 'rgba(21,128,61,0.12)';
+          testRes.style.color = 'var(--accent-emerald)';
+          testRes.textContent = `تم الاتصال بنجاح عبر (${resObj.modelUsed}): ` + resObj.text.slice(0, 90);
         } else {
-          testRes.style.background = 'rgba(247,148,29,0.18)';
-          testRes.style.color = '#fde68a';
-          testRes.textContent = '⚠️ يرجى إدخال مفتاح API أولاً.';
+          testRes.style.background = 'var(--accent-gold-soft)';
+          testRes.style.color = 'var(--accent-gold)';
+          testRes.textContent = 'يرجى إدخال مفتاح API أولاً.';
         }
       } catch (err) {
-        testRes.style.background = 'rgba(229,37,33,0.18)';
-        testRes.style.color = '#fca5a5';
-        testRes.textContent = '❌ تعذّر الاتصال: ' + (err.message || 'تحقق من المفتاح أو الإنترنت');
+        testRes.style.background = 'rgba(185,28,28,0.10)';
+        testRes.style.color = 'var(--accent-crimson)';
+        testRes.textContent = 'تعذّر الاتصال: ' + (err.message || 'تحقق من المفتاح أو الشبكة');
       }
     };
+
     $('saveAiSettingsBtn').onclick = () => {
       aiConfig = {
         provider: provSel.value,
@@ -1344,20 +1906,33 @@
         endpoint: epInput.value.trim() || (PROVIDER_DEFAULTS[provSel.value]?.endpoint || '')
       };
       saveAiConfig();
-      syncTopbarModel();
-      modal.style.display = 'none';
-      toast('✅ تم حفظ إعدادات الذكاء الاصطناعي محلياً بأمان!');
+      updateEngineStatusPill();
+      closeSheet('aiSettingsModal');
+      toast('تم حفظ إعدادات الذكاء الاصطناعي محلياً');
     };
   }
 
-  function initMobileAppModal() {
-    const modal = $('mobileAppModal');
-    const openBtn = $('openMobileAppBtn');
-    const closeBtn = $('closeMobileAppBtn');
+  function initOtherSheets() {
+    const agSheet = $('antigravitySheet');
+    $('openAntigravityBridgeBtn').onclick = () => {
+      $('agPromptPreview').textContent = G.buildAntigravityPrompt(getContext());
+      openSheet('antigravitySheet');
+    };
+    $('closeAgSheetBtn').onclick = () => closeSheet('antigravitySheet');
+    agSheet.addEventListener('click', (e) => { if (e.target === agSheet) closeSheet('antigravitySheet'); });
+    $('copyAgPromptBtn').onclick = async () => {
+      await Native.shareText({ title: '', text: $('agPromptPreview').textContent });
+      if (navigator.clipboard) navigator.clipboard.writeText($('agPromptPreview').textContent).catch(() => {});
+      closeSheet('antigravitySheet');
+      toast('تم نسخ أمر Antigravity بنجاح');
+    };
+    $('editCtxFromAgBtn').onclick = () => { closeSheet('antigravitySheet'); $('contextDrawer').classList.add('open'); };
+
+    const mobModal = $('mobileAppModal');
     const pwaBtn = $('installPwaBtn');
-    if (openBtn && modal) openBtn.onclick = () => { modal.style.display = 'flex'; };
-    if (closeBtn && modal) closeBtn.onclick = () => { modal.style.display = 'none'; };
-    if (modal) modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
+    $('openMobileAppBtn').onclick = () => { closeMobileSidebarIfNeeded(); openSheet('mobileAppModal'); };
+    $('closeMobileAppBtn').onclick = () => closeSheet('mobileAppModal');
+    mobModal.addEventListener('click', (e) => { if (e.target === mobModal) closeSheet('mobileAppModal'); });
 
     let deferredPrompt = null;
     window.addEventListener('beforeinstallprompt', (e) => {
@@ -1380,16 +1955,69 @@
     }
   }
 
+  // ==================== KEYBOARD SHORTCUTS & ELECTRON / ANDROID BACK ====================
+  function initShortcutsAndNativeHooks() {
+    window.addEventListener('keydown', (e) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        createNewChat(true);
+        $('composerInput').focus();
+      } else if (mod && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (activeTab === 'library') {
+          $('libSearchInput').focus();
+        } else {
+          $('samaShell').classList.remove('sidebar-collapsed');
+          if (window.innerWidth < 1024) $('sidebarBackdrop').classList.add('visible');
+          $('chatSearchInput').focus();
+        }
+      } else if (e.key === 'Escape') {
+        closeAllOverlays();
+      }
+    });
+
+    Native.initKeyboardAndViewport();
+    Native.initBackButton(() => {
+      if (closeAllOverlays()) return true;
+      if (activeTab !== 'chat') { switchAppTab('chat'); return true; }
+      return false;
+    });
+
+    if (window.SamaElectron && typeof window.SamaElectron.onMenuAction === 'function') {
+      window.SamaElectron.onMenuAction((action) => {
+        if (action === 'new-chat') createNewChat(true);
+        if (action === 'quick-search') {
+          $('samaShell').classList.remove('sidebar-collapsed');
+          $('chatSearchInput').focus();
+        }
+        if (action === 'open-settings') switchAppTab('settings');
+        if (action === 'toggle-theme') applyTheme(!document.body.classList.contains('dark-theme'));
+      });
+    }
+
+    window.addEventListener('online', checkServerHealth);
+    window.addEventListener('offline', checkServerHealth);
+  }
+
   // ==================== INIT ====================
   function init() {
+    initThemeAndFont();
     initAiSettingsModal();
-    initMobileAppModal();
+    initOtherSheets();
+    initStudioHub();
+    initLibraryModule();
+    initSettingsModule();
+    initDragAndDrop();
+    initShortcutsAndNativeHooks();
     restoreContext();
     loadConversations();
+
+    if (window.innerWidth < 1024) $('samaShell').classList.add('sidebar-collapsed');
+
     renderSidebarChats();
     renderChatArea();
 
-    // Presets dropdown
     const sel = $('samplePresetSelect');
     G.SAMPLE_LESSONS.forEach((s) => {
       const opt = document.createElement('option');
@@ -1399,10 +2027,7 @@
     });
     sel.onchange = () => {
       const hit = G.SAMPLE_LESSONS.find((s) => s.id === sel.value);
-      if (hit) {
-        setContext(hit);
-        toast(`✨ تم ضبط بطاقة الدرس على: ${hit.lesson}`);
-      }
+      if (hit) { setContext(hit); toast(`تم ضبط بطاقة الدرس: ${hit.lesson}`); }
     };
 
     ['ctxSchool', 'ctxStage', 'ctxGrade', 'ctxSubject', 'ctxUnit', 'ctxLesson', 'ctxDuration', 'ctxAdenContext', 'ctxContent'].forEach((id) => {
@@ -1410,46 +2035,70 @@
       $(id).addEventListener('change', saveContext);
     });
 
-    // Sidebar & Canvas toggles
-    $('toggleSidebarBtn').onclick = () => $('samaShell').classList.toggle('sidebar-collapsed');
-    $('collapseSidebarBtn').onclick = () => $('samaShell').classList.add('sidebar-collapsed');
+    document.querySelectorAll('[data-app-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => switchAppTab(btn.getAttribute('data-app-tab')));
+    });
+
+    $('chatSearchInput').addEventListener('input', (e) => {
+      chatSearchQuery = e.target.value || '';
+      renderSidebarChats();
+    });
+
+    $('toggleSidebarBtn').onclick = () => {
+      const collapsed = $('samaShell').classList.toggle('sidebar-collapsed');
+      if (window.innerWidth < 1024) $('sidebarBackdrop').classList.toggle('visible', !collapsed);
+    };
+    $('collapseSidebarBtn').onclick = () => {
+      $('samaShell').classList.add('sidebar-collapsed');
+      $('sidebarBackdrop').classList.remove('visible');
+    };
+    $('sidebarBackdrop').onclick = () => {
+      $('samaShell').classList.add('sidebar-collapsed');
+      $('sidebarBackdrop').classList.remove('visible');
+    };
+
     $('closeCanvasBtn').onclick = () => $('samaShell').classList.remove('canvas-open');
     $('toggleContextBtn').onclick = () => $('contextDrawer').classList.toggle('open');
     $('toggleThemeBtn').onclick = () => {
-      document.body.classList.toggle('light-theme');
-      toast(document.body.classList.contains('light-theme') ? '☀️ تم التبديل إلى المظهر الفاتح' : '🌙 تم التبديل إلى المظهر ثلاثي الأبعاد الداكن');
+      const nextDark = !document.body.classList.contains('dark-theme');
+      applyTheme(nextDark);
+      toast(nextDark ? 'الوضع الليلي الفاخر (Matte Obsidian)' : 'الوضع النهاري العاجي (Warm Alabaster)');
     };
     $('toggleSmartboardBtn').onclick = () => {
       document.body.classList.toggle('smartboard-mode');
-      toast('🖥️ تم تبديل وضع السبورة الذكية');
+      syncSettingsControls();
+      closeMobileSidebarIfNeeded();
+      toast('تم تبديل وضع السبورة الذكية');
     };
 
-    // New Chat
     $('newChatBtn').onclick = () => {
       createNewChat(true);
       $('samaShell').classList.remove('canvas-open');
       $('chatScroll').scrollTop = 0;
     };
 
-    // Sidebar Gems (open directly in Gemini Canvas)
-    document.querySelectorAll('.gem-btn[data-open-canvas]').forEach((btn) => {
-      btn.addEventListener('click', () => openCanvas(btn.getAttribute('data-open-canvas')));
-    });
-
-    // Mode Pills
     document.querySelectorAll('.mode-pill[data-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
         activeMode = btn.getAttribute('data-mode');
         document.querySelectorAll('.mode-pill').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
+        btn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+        requestAnimationFrame(updateSlidingIndicator);
       });
     });
 
-    // Composer Input (Enter to send, Shift+Enter newline)
+    requestAnimationFrame(() => {
+      updateSlidingIndicator();
+      setTimeout(updateSlidingIndicator, 250);
+    });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(updateSlidingIndicator);
+    window.addEventListener('resize', updateSlidingIndicator);
+
     const input = $('composerInput');
     input.addEventListener('input', () => {
       input.style.height = 'auto';
-      input.style.height = Math.min(150, input.scrollHeight) + 'px';
+      input.style.height = Math.min(112, input.scrollHeight) + 'px';
+      updateSendBtnState();
     });
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
@@ -1459,21 +2108,13 @@
     });
     $('sendBtn').onclick = () => sendMessage();
 
-    // Attach text lesson file
-    $('attachLessonFile').onchange = async (e) => {
+    $('attachLessonFile').onchange = (e) => {
       const f = e.target.files && e.target.files[0];
-      if (!f) return;
-      const text = await f.text();
-      setContext({ lesson: f.name.replace(/\.[^.]+$/, ''), content: text.trim().slice(0, 1800) });
-      toast(`📎 تم إرفاق محتوى «${f.name}» بنجاح!`);
-      sendMessage(`حلّلي محتوى الدرس المرفق «${f.name.replace(/\.[^.]+$/, '')}» وأنشئي خطة درس واختباراً وعرضاً متحركاً`);
+      if (f) handleAttachedFile(f);
+      e.target.value = '';
     };
 
-    $('voiceInputBtn').onclick = startVoiceDictation;
-    $('openAntigravityBridgeBtn').onclick = () => {
-      const prompt = G.buildAntigravityPrompt(getContext());
-      navigator.clipboard.writeText(prompt).then(() => toast('🤖 تم نسخ أمر Antigravity لإضافة سما AI!'));
-    };
+    $('voiceInputBtn').onclick = toggleVoiceDictation;
 
     checkServerHealth();
   }
