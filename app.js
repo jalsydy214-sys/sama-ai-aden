@@ -11,14 +11,14 @@
   const STORAGE_CTX = 'sama_ai_ctx_v1';
   const STORAGE_AI = 'sama_ai_provider_v1';
 
-  const EXPLABS_MODELS = ['gemini-4-argon', 'gemini-3.8-flash', 'gpt-6-luna', 'claude-opus-5.5'];
+  const EXPLABS_MODELS = ['gemini-4-argon', 'gpt-6.2-sol', 'gemini-3.8-flash', 'gpt-6-luna', 'claude-opus-5.5', 'kimi-k3.1-pro'];
 
   const PROVIDER_DEFAULTS = {
     explabs: {
       model: 'gemini-4-argon',
       endpoint: 'https://api.experientiallabs.ai/v1/chat/completions',
       needsKey: true,
-      help: 'مزوّد Experiential Labs (https://api.experientiallabs.ai/v1) يدعم gemini-4-argon وgemini-3.8-flash وgpt-6-luna وclaude-opus-5.5 مع تبديل تلقائي بين النماذج الأربعة عند الانشغال. أدخل EXPLABS_API_KEY الخاص بك (يُحفظ محلياً فقط).'
+      help: 'مزوّد Experiential Labs (https://api.experientiallabs.ai/v1) يدعم النماذج الستة: gemini-4-argon، gpt-6.2-sol، gemini-3.8-flash، gpt-6-luna، claude-opus-5.5، kimi-k3.1-pro مع تبديل تلقائي عند الانشغال. أدخل EXPLABS_API_KEY الخاص بك (يُحفظ محلياً فقط).'
     },
     builtin: {
       model: '',
