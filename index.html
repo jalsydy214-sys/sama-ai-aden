@@ -218,6 +218,7 @@
         <div class="ctx-field">
           <label>مزوّد الذكاء الاصطناعي</label>
           <select id="aiProviderSelect">
+            <option value="explabs">🚀 Experiential Labs — gemini-3.8-flash (OpenAI Compatible)</option>
             <option value="builtin">✦ المحرك المدمج الدائم (مجاني — يعمل دون مفتاح ودون إنترنت)</option>
             <option value="openrouter">🌐 OpenRouter — نماذج مفتوحة المصدر مجانية (Llama / Gemma / Qwen)</option>
             <option value="gemini">✨ Google Gemini API — مجاني من Google AI Studio</option>
@@ -239,7 +240,9 @@
         </div>
       </div>
       <div id="aiProviderHelp" style="font-size:0.79rem;color:var(--sky-light);background:var(--bg-glass);padding:9px 12px;border-radius:10px;margin-top:10px;border:1px solid var(--border-subtle);"></div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
+      <div id="aiTestResult" style="font-size:0.8rem;margin-top:8px;display:none;padding:8px 10px;border-radius:10px;"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap;">
+        <button class="btn btn-ghost" id="testAiConnBtn">🧪 اختبار الاتصال</button>
         <button class="btn btn-ghost" id="resetAiSettingsBtn">إعادة للمحرك المدمج</button>
         <button class="btn btn-primary" id="saveAiSettingsBtn">💾 حفظ الإعدادات</button>
       </div>
