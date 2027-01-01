@@ -455,8 +455,8 @@ body.light-theme .aurora-orb.gold {
 }
 
 .topbar {
-  height: 56px;
-  min-height: 56px;
+  height: 52px;
+  min-height: 52px;
   padding: 0 12px;
   padding-top: constant(safe-area-inset-top);
   padding-top: env(safe-area-inset-top);
@@ -627,9 +627,11 @@ body.light-theme .ctx-field select option { background: #FFFFFF; color: #0F172A;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   text-align: center;
-  padding: clamp(10px, 3dvh, 32px) 4px 12px;
-  gap: 14px;
+  min-height: calc(100dvh - 220px);
+  padding: 24px 12px 12px;
+  gap: 18px;
 }
 
 .reveal-item {
@@ -1046,7 +1048,7 @@ body.light-theme .msg-mini-btn:hover { color: #0F172A; }
    ========================================================================== */
 .composer-area {
   flex-shrink: 0;
-  padding: 4px 12px 10px;
+  padding: 6px 12px max(12px, env(safe-area-inset-bottom));
   position: relative;
   z-index: 12;
 }
@@ -1495,11 +1497,206 @@ body.light-theme .sheet-handle { background: rgba(15, 23, 42, 0.16); }
 }
 
 /* ==========================================================================
+   SIDEBAR SKILLS BUTTON, TIME-GROUPED HISTORY & COMPACT SETTINGS
+   ========================================================================== */
+.sidebar-skills-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(245, 194, 107, 0.28);
+  border-top-color: rgba(245, 194, 107, 0.42);
+  background: linear-gradient(135deg, rgba(245, 194, 107, 0.12), rgba(56, 189, 248, 0.10));
+  color: var(--text-primary);
+  font-family: var(--font-ar);
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.16s var(--ease-spring), border-color 0.18s, background-color 0.18s;
+}
+.sidebar-skills-btn:hover { border-color: rgba(245, 194, 107, 0.55); background: rgba(245, 194, 107, 0.18); }
+.sidebar-skills-btn:active { transform: scale(0.97); }
+.sidebar-skills-left { display: flex; align-items: center; gap: 7px; color: var(--accent-gold); }
+.sidebar-skills-left span { color: var(--text-primary); }
+.skills-count-pill {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-gold-soft);
+  color: var(--accent-gold);
+}
+
+.chat-group-label {
+  font-size: 0.69rem;
+  font-weight: 700;
+  color: var(--text-tertiary);
+  padding: 8px 8px 3px;
+  letter-spacing: 0.01em;
+}
+
+.chat-item-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.chat-act-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  display: inline-flex;
+  opacity: 0.65;
+  transition: opacity 0.14s, color 0.14s, background-color 0.14s;
+}
+.chat-act-btn:hover { opacity: 1; background: var(--bg-glass-subtle); color: var(--text-primary); }
+.chat-act-btn.pinned { opacity: 1; color: var(--accent-gold); }
+.chat-act-btn.danger:hover { color: var(--accent-crimson); }
+
+.sidebar-settings-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-border);
+  border-top-color: var(--glass-border-top);
+  background: var(--bg-glass-subtle);
+  color: var(--text-secondary);
+  font-family: var(--font-ar);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s, color 0.16s, border-color 0.16s;
+}
+.sidebar-settings-btn:hover { background: var(--accent-sky-soft); color: var(--text-primary); border-color: var(--glass-border-hover); }
+.sidebar-offline-caption { font-size: 0.69rem; color: var(--text-tertiary); text-align: center; padding: 2px 4px 0; }
+
+/* ==========================================================================
+   INLINE SELF-LEARNING SKILL SUGGESTION CARD & SKILLS MANAGER
+   ========================================================================== */
+.skill-suggest-card {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(245, 194, 107, 0.10), rgba(56, 189, 248, 0.08));
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(245, 194, 107, 0.30);
+  border-top-color: rgba(245, 194, 107, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: editorialReveal 0.32s var(--ease-spring);
+}
+.skill-suggest-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.skill-suggest-icon { color: var(--accent-gold); display: inline-flex; flex-shrink: 0; }
+.skill-suggest-preview {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  background: var(--bg-glass-subtle);
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--glass-border);
+  line-height: 1.55;
+}
+.skill-suggest-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+.active-memory-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(52, 211, 153, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.32);
+  color: var(--accent-emerald);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.skills-sheet-panel { max-width: 620px; }
+.skill-form-box {
+  background: var(--bg-glass-subtle);
+  border: 1px solid var(--glass-border-hover);
+  border-radius: var(--radius-md);
+  padding: 13px;
+  margin-bottom: 12px;
+}
+.skill-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 0.86rem;
+}
+.skills-list { display: flex; flex-direction: column; gap: 9px; max-height: 46dvh; overflow-y: auto; }
+.skill-card {
+  background: var(--bg-glass-subtle);
+  border: 1px solid var(--glass-border);
+  border-top-color: var(--glass-border-top);
+  border-radius: var(--radius-md);
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.skill-card.disabled { opacity: 0.58; }
+.skill-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.skill-card-title-wrap { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-width: 0; }
+.skill-card-title { font-size: 0.86rem; font-weight: 700; color: var(--text-primary); }
+.skill-source-badge {
+  font-size: 0.67rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-sky-soft);
+  color: var(--accent-sky);
+}
+.skill-source-badge.auto { background: var(--accent-gold-soft); color: var(--accent-gold); }
+.skill-card-desc { font-size: 0.77rem; color: var(--text-secondary); margin: 0; }
+.skill-card-rules { font-size: 0.75rem; color: var(--text-tertiary); margin: 0; white-space: pre-line; line-height: 1.55; }
+.skill-card-footer { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 2px; }
+
+/* Smooth Toggle Switch */
+.skill-switch { position: relative; display: inline-block; width: 40px; height: 22px; flex-shrink: 0; cursor: pointer; }
+.skill-switch input { opacity: 0; width: 0; height: 0; }
+.skill-slider {
+  position: absolute; inset: 0; border-radius: 99px;
+  background: rgba(148, 163, 184, 0.3);
+  border: 1px solid var(--glass-border);
+  transition: background-color 0.2s ease;
+}
+.skill-slider::before {
+  content: ''; position: absolute; width: 16px; height: 16px;
+  right: 2px; top: 2px; border-radius: 50%;
+  background: #FFFFFF;
+  transition: transform 0.22s var(--ease-spring);
+}
+.skill-switch input:checked + .skill-slider { background: linear-gradient(135deg, #38BDF8, #0284C7); }
+.skill-switch input:checked + .skill-slider::before { transform: translateX(-18px); }
+
+/* ==========================================================================
    RESPONSIVE BREAKPOINTS (320px -> 1920px+)
    ========================================================================== */
 @media (max-width: 1023px) {
-  .mobile-tab-bar { display: flex; }
-  .sidebar { position: fixed; top: 0; right: 0; bottom: 0; width: min(290px, 84vw); margin-right: 0 !important; transform: translateX(0); box-shadow: -16px 0 40px rgba(0, 0, 0, 0.38); }
+  .sidebar { position: fixed; top: 0; right: 0; bottom: 0; width: min(300px, 85vw); margin-right: 0 !important; transform: translateX(0); box-shadow: -16px 0 40px rgba(0, 0, 0, 0.38); }
   .sama-shell.sidebar-collapsed .sidebar { transform: translateX(105%); opacity: 0; pointer-events: none; }
   .canvas-panel { position: fixed; inset: 0; width: 100% !important; border: none; transform: translateY(100%); transition: transform 0.3s var(--ease-spring), opacity 0.2s ease; }
   .sama-shell.canvas-open .canvas-panel { transform: translateY(0); opacity: 1; pointer-events: auto; }

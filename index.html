@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
-  <title>سما AI — مدارس سماء عدن الأهلية النموذجية | المنهج اليمني</title>
-  <meta name="description" content="سما AI — المساعد الذكي الشامل لمعلمي مدارس سماء عدن الأهلية النموذجية وفق المنهج اليمني (عدن). يعمل أوفلاين على الويب والأندرويد والآيفون والكمبيوتر." />
+  <title>سما AI — مدارس سماء عدن الأهلية النموذجية</title>
+  <meta name="description" content="سما AI — المساعد الحواري الذكي لمعلمي مدارس سماء عدن الأهلية النموذجية (المنهج اليمني) بذاكرة محادثة حقيقية ومهارات ذاتية التعلم." />
   <meta property="og:title" content="سما AI — مدارس سماء عدن الأهلية النموذجية" />
-  <meta property="og:description" content="أستوديو تحضير الدروس الذكي: خطط Word، عروض PowerPoint متحركة، ألعاب صفية HTML5، إنفوجرافيك، صوتيات، واختبارات للمنهج اليمني." />
+  <meta property="og:description" content="مساعد حواري ذكي بذاكرة محادثة حقيقية وسجل دردشات دائم ونظام مهارات ذاتية التعلم — يعمل أوفلاين 100%." />
   <meta property="og:image" content="assets/sama-mascot.png?v=4" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="ar_YE" />
@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <!-- Ambient Spatial Mascot Wallpaper + Aurora Canvas + 2% Tactile Noise -->
@@ -37,7 +37,7 @@
   <div class="sama-shell" id="samaShell">
     <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
-    <!-- SIDEBAR (Desktop Navigation + Conversations History + Search) -->
+    <!-- GLASS SIDEBAR DRAWER (Chat History · Skills Manager · Compact Settings) -->
     <aside class="sidebar" id="sidebar" aria-label="القائمة الجانبية">
       <div class="sidebar-brand">
         <div class="brand-identity">
@@ -54,65 +54,52 @@
         </button>
       </div>
 
-      <!-- 4 Main App Sections (Desktop) -->
-      <nav class="sidebar-nav-tabs" aria-label="أقسام التطبيق">
-        <button class="sidebar-tab-btn active" data-app-tab="chat" type="button">
-          <svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
-          <span>سما AI</span>
-        </button>
-        <button class="sidebar-tab-btn" data-app-tab="studio" type="button">
-          <svg class="icon-svg sm" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
-          <span>الأدوات</span>
-        </button>
-        <button class="sidebar-tab-btn" data-app-tab="library" type="button">
-          <svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
-          <span>مكتبتي</span>
-        </button>
-        <button class="sidebar-tab-btn" data-app-tab="settings" type="button">
-          <svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
-          <span>الإعدادات</span>
-        </button>
-      </nav>
-
+      <!-- Primary Action: New Chat -->
       <button class="new-chat-btn" id="newChatBtn" type="button">
         <svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
         <span>محادثة جديدة</span>
       </button>
 
+      <!-- Dedicated Section: Sama Skills Manager -->
+      <button class="sidebar-skills-btn" id="openSkillsManagerBtn" type="button">
+        <span class="sidebar-skills-left">
+          <svg class="icon-svg sm" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+          <span>مهارات سما</span>
+        </span>
+        <span class="skills-count-pill" id="activeSkillsCountBadge">0 مفعّلة</span>
+      </button>
+
+      <!-- Instant Search across Chat History -->
       <div class="sidebar-search-wrap">
         <svg class="icon-svg sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <input id="chatSearchInput" class="sidebar-search-input" type="search" placeholder="ابحث في المحادثات..." />
+        <input id="chatSearchInput" class="sidebar-search-input" type="search" placeholder="ابحث في المحادثات السابقة..." />
       </div>
 
       <div class="sidebar-section-title">
-        <span>سجل المحادثات</span>
+        <span>سجل الدردشات</span>
         <span id="chatCountBadge">0</span>
       </div>
       <div class="chats-list" id="chatsList"></div>
 
+      <!-- Compact Settings Button at Bottom of Drawer Only -->
       <div class="sidebar-footer">
-        <div style="display:flex;gap:6px;">
-          <button class="btn btn-ghost btn-sm" id="openMobileAppBtn" type="button" style="flex:1;">
-            <svg class="icon-svg sm" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
-            <span>تثبيت التطبيق</span>
-          </button>
-          <button class="btn btn-ghost btn-sm" id="toggleSmartboardBtn" type="button" title="وضع السبورة الذكية" aria-label="وضع السبورة الذكية">
-            <svg class="icon-svg sm" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>
-          </button>
-        </div>
-        <div class="server-pill">
-          <span class="status-pulse-dot" id="serverDot"></span>
-          <span id="serverText">أوفلاين 100% — جاهز</span>
-        </div>
+        <button class="sidebar-settings-btn" id="openSettingsSheetBtn" type="button">
+          <span style="display:flex;align-items:center;gap:8px;">
+            <svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span>الإعدادات والنسخ الاحتياطي</span>
+          </span>
+          <span class="status-pulse-dot" id="serverDot" title="جاهز أوفلاين"></span>
+        </button>
+        <div class="sidebar-offline-caption" id="serverText">يعمل أوفلاين 100%</div>
       </div>
     </aside>
 
-    <!-- MAIN COLUMN -->
+    <!-- MAIN CHAT-FIRST COLUMN (3 Clean Elements Only: 52px Topbar · Chat Canvas · Floating Composer) -->
     <main class="chat-main">
-      <!-- 56px SINGLE-ROW TOP HEADER -->
+      <!-- ELEMENT 1: Ultra-Clean 52px Top Bar -->
       <header class="topbar">
         <div class="topbar-right">
-          <button class="icon-btn icon-only" id="toggleSidebarBtn" title="القائمة والمحادثات" aria-label="القائمة والمحادثات">
+          <button class="icon-btn icon-only" id="toggleSidebarBtn" title="القائمة والمحادثات والمهارات" aria-label="القائمة الجانبية">
             <svg class="icon-svg" viewBox="0 0 24 24"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
           </button>
           <div class="header-brand">
@@ -122,331 +109,57 @@
         </div>
 
         <div class="topbar-left">
-          <button class="engine-status-pill" id="openAiSettingsBtn" type="button" title="تغيير المحرك وإعدادات الذكاء الاصطناعي">
+          <button class="engine-status-pill" id="openAiSettingsBtn" type="button" title="تبديل المحرك">
             <span class="status-pulse-dot"></span>
             <span class="engine-status-label" id="engineStatusLabel">أوفلاين</span>
-            <svg class="icon-svg sm" viewBox="0 0 24 24" style="opacity:0.65;"><path d="m6 9 6 6 6-6"/></svg>
           </button>
-          <select id="topbarModelSelect" aria-hidden="true" style="display:none;">
-            <option value="builtin">builtin</option>
-            <option value="auto-smart">auto-smart</option>
-            <option value="gemini-4-argon">gemini-4-argon</option>
-            <option value="gpt-6.2-sol">gpt-6.2-sol</option>
-            <option value="gemini-3.8-flash">gemini-3.8-flash</option>
-            <option value="gpt-6-luna">gpt-6-luna</option>
-            <option value="claude-opus-5.5">claude-opus-5.5</option>
-            <option value="kimi-k3.1-pro">kimi-k3.1-pro</option>
-            <option value="minimax-m3-batch">minimax-m3-batch</option>
-          </select>
-          <button class="icon-btn icon-only" id="toggleContextBtn" type="button" title="بيانات الدرس" aria-label="بيانات الدرس">
-            <svg class="icon-svg" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>
-          </button>
-          <button class="icon-btn icon-only" id="toggleThemeBtn" type="button" title="تبديل الوضع الليلي والنهاري" aria-label="تبديل المظهر">
-            <svg class="icon-svg" id="themeIconSvg" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <button class="icon-btn icon-only" id="topbarNewChatBtn" type="button" title="محادثة جديدة" aria-label="محادثة جديدة">
+            <svg class="icon-svg" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
           </button>
         </div>
       </header>
 
-      <!-- Collapsible Lesson Profile Drawer -->
-      <section class="context-drawer" id="contextDrawer">
-        <div class="ctx-header">
-          <div class="ctx-header-title">
-            <svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>
-            <span>بطاقة الدرس الحالية</span>
-          </div>
-          <select id="samplePresetSelect" class="icon-btn" style="height:32px;padding:0 10px;">
-            <option value="">اختر نموذج درس من المنهج اليمني...</option>
-          </select>
+      <!-- ELEMENT 2: Expansive Chat Canvas -->
+      <div class="chat-scroll-shell">
+        <div class="chat-scroll" id="chatScroll">
+          <div class="chat-container" id="chatContainer"></div>
         </div>
-        <div class="ctx-grid">
-          <div class="ctx-field">
-            <label for="ctxSchool">المدرسة</label>
-            <input id="ctxSchool" type="text" value="مدارس سماء عدن الأهلية النموذجية" />
-          </div>
-          <div class="ctx-field">
-            <label for="ctxStage">المرحلة العمرية</label>
-            <select id="ctxStage">
-              <option value="kg">رياض الأطفال (4–6 سنوات)</option>
-              <option value="lower">الصفوف الأولية (1–3 أساسي)</option>
-              <option value="upper" selected>الصفوف العليا (4–6 أساسي)</option>
-              <option value="prep">المرحلة الإعدادية (7–9 أساسي)</option>
-              <option value="secondary">المرحلة الثانوية (10–12 ثانوي)</option>
-            </select>
-          </div>
-          <div class="ctx-field">
-            <label for="ctxGrade">الصف الدراسي</label>
-            <input id="ctxGrade" type="text" value="الصف الخامس الأساسي" />
-          </div>
-          <div class="ctx-field">
-            <label for="ctxSubject">المادة</label>
-            <select id="ctxSubject">
-              <option value="العلوم">العلوم</option>
-              <option value="اللغة العربية">اللغة العربية</option>
-              <option value="التربية الإسلامية">التربية الإسلامية</option>
-              <option value="الرياضيات">الرياضيات</option>
-              <option value="الدراسات الاجتماعية">الدراسات الاجتماعية</option>
-              <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
-              <option value="الحاسوب والتقنية">الحاسوب والتقنية</option>
-            </select>
-          </div>
-          <div class="ctx-field">
-            <label for="ctxUnit">الوحدة</label>
-            <input id="ctxUnit" type="text" value="الوحدة الثانية: الماء والبيئة" />
-          </div>
-          <div class="ctx-field">
-            <label for="ctxLesson">عنوان الدرس</label>
-            <input id="ctxLesson" type="text" value="دورة الماء في الطبيعة" />
-          </div>
-          <div class="ctx-field">
-            <label for="ctxDuration">الزمن (دقيقة)</label>
-            <input id="ctxDuration" type="number" value="45" min="20" max="90" />
-          </div>
-          <div class="ctx-field">
-            <label for="ctxAdenContext">الربط ببيئة عدن واليمن</label>
-            <input id="ctxAdenContext" type="text" value="بحر عدن، صهاريج الطويلة، وجبل شمسان" />
-          </div>
-          <div class="ctx-field span-2">
-            <label for="ctxContent">محتوى ومفاهيم الدرس (سطر لكل مفهوم)</label>
-            <textarea id="ctxContent" rows="2">التبخر: تحول مياه بحر عدن إلى بخار ماء بفعل حرارة الشمس.
-التكاثف: صعود البخار وبرودته في الطبقات العليا ليكوّن السحب فوق جبل شمسان.
-الهطول: تساقط الأمطار وامتلاء صهاريج عدن والمياه الجوفية.
-أهمية ترشيد استهلاك الماء والمحافظة على مصادره.</textarea>
-          </div>
-        </div>
-      </section>
+      </div>
 
-      <!-- ================= TAB 1: SAMA AI CHAT ================= -->
-      <section class="app-tab-view active" id="tab-chat">
-        <div class="chat-scroll-shell">
-          <div class="chat-scroll" id="chatScroll">
-            <div class="chat-container" id="chatContainer"></div>
-          </div>
-        </div>
+      <!-- ELEMENT 3: Floating Bottom Composer (Text + Attach + Voice + Send ONLY) -->
+      <div class="composer-area">
+        <div class="composer-wrap">
+          <div class="composer-glow-shell">
+            <div class="composer-capsule">
+              <textarea id="composerInput" class="composer-input" rows="1" placeholder="اكتب لسما ما تريد..."></textarea>
+              <div class="composer-toolbar">
+                <div class="composer-tools-right">
+                  <label class="composer-tool-btn" title="إرفاق ملف (PDF أو نص أو صورة)">
+                    <svg class="icon-svg sm" viewBox="0 0 24 24"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                    <input type="file" id="attachLessonFile" accept=".pdf,.txt,.md,.json,image/*" style="display:none;" />
+                  </label>
 
-        <div class="composer-area">
-          <div class="composer-wrap">
-            <div class="mode-rail-outer">
-              <div class="mode-pills" id="modePills">
-                <div class="mode-sliding-indicator" id="modeSlidingIndicator"></div>
-                <button class="mode-pill active" data-mode="auto" type="button">
-                  <svg class="icon-svg sm" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
-                  <span>ذكي تلقائي</span>
-                </button>
-                <button class="mode-pill" data-mode="bundle" type="button">
-                  <svg class="icon-svg sm" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/></svg>
-                  <span>حزمة درس كاملة</span>
-                </button>
-                <button class="mode-pill" data-mode="lesson-planner" type="button">
-                  <svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
-                  <span>تحضير درس</span>
-                </button>
-                <button class="mode-pill" data-mode="animated-pptx" type="button">
-                  <svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M2 3h20"/><path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3"/><path d="m7 21 5-5 5 5"/></svg>
-                  <span>عرض PPTX</span>
-                </button>
-                <button class="mode-pill" data-mode="interactive-activities" type="button">
-                  <svg class="icon-svg sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4V8Z"/></svg>
-                  <span>لعبة صفية</span>
-                </button>
-                <button class="mode-pill" data-mode="educational-visuals" type="button">
-                  <svg class="icon-svg sm" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
-                  <span>إنفوجرافيك</span>
-                </button>
-                <button class="mode-pill" data-mode="voice-and-songs" type="button">
-                  <svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-                  <span>صوت ونشيد</span>
-                </button>
-                <button class="mode-pill" data-mode="video-montage" type="button">
-                  <svg class="icon-svg sm" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M17 3v18"/><path d="M3 12h18"/></svg>
-                  <span>فيديو تعليمي</span>
-                </button>
-                <button class="mode-pill" data-mode="assessment-and-curriculum" type="button">
-                  <svg class="icon-svg sm" viewBox="0 0 24 24"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-                  <span>اختبار وتقويم</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="composer-glow-shell">
-              <div class="composer-capsule">
-                <textarea id="composerInput" class="composer-input" rows="1" placeholder="تحدّث مع سما... مثلاً: أعطيني فكرة تمهيد مشوّق لدرس دورة الماء"></textarea>
-                <div class="composer-toolbar">
-                  <div class="composer-tools-right">
-                    <label class="composer-tool-btn" title="إرفاق ملف (PDF أو نص أو صورة)">
-                      <svg class="icon-svg sm" viewBox="0 0 24 24"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-                      <span class="tool-text-hide-xs">إرفاق ملف</span>
-                      <input type="file" id="attachLessonFile" accept=".pdf,.txt,.md,.json,image/*" style="display:none;" />
-                    </label>
-
-                    <button class="composer-tool-btn" id="voiceInputBtn" type="button" title="الإملاء الصوتي بالعربية">
-                      <svg class="icon-svg sm mic-static-icon" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
-                      <span class="voice-waveform" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>
-                      <span class="tool-text-hide-xs" id="voiceBtnLabel">صوت</span>
-                    </button>
-
-                    <button class="composer-tool-btn" id="openAntigravityBridgeBtn" type="button" title="أمر Antigravity الجاهز">
-                      <svg class="icon-svg sm" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
-                      <span class="tool-text-hide-xs">أمر Antigravity</span>
-                    </button>
-                  </div>
-
-                  <button class="send-circle-btn" id="sendBtn" type="button" title="إرسال إلى سما AI" aria-label="إرسال">
-                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  <button class="composer-tool-btn" id="voiceInputBtn" type="button" title="الإملاء الصوتي بالعربية" aria-label="الإملاء الصوتي">
+                    <svg class="icon-svg sm mic-static-icon" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                    <span class="voice-waveform" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>
                   </button>
                 </div>
+
+                <button class="send-circle-btn" id="sendBtn" type="button" title="إرسال" aria-label="إرسال">
+                  <svg class="icon-svg" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                </button>
               </div>
             </div>
           </div>
         </div>
-      </section>
-
-      <!-- ================= TAB 2: STUDIO HUB (أدوات المعلم السريعة) ================= -->
-      <section class="app-tab-view" id="tab-studio">
-        <div class="page-scroll">
-          <div class="page-inner">
-            <div class="section-header-block">
-              <h2>أدوات المعلم السريعة</h2>
-              <p>قوالب جاهزة بضغطة واحدة لإنشاء وتصدير مواد الدرس وفق المنهج اليمني (عدن) وحفظها تلقائياً في مكتبتك.</p>
-            </div>
-            <div class="studio-hub-grid" id="studioHubGrid"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================= TAB 3: MY LIBRARY (مكتبتي — IndexedDB Offline) ================= -->
-      <section class="app-tab-view" id="tab-library">
-        <div class="page-scroll">
-          <div class="page-inner">
-            <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;">
-              <div class="section-header-block">
-                <h2>مكتبتي التعليمية (أوفلاين)</h2>
-                <p>أرشيفك المحلي في قاعدة بيانات الجهاز — محفوظ ومتاح للتعديل والمشاركة والتصدير دون إنترنت.</p>
-              </div>
-              <button class="btn btn-primary btn-sm" id="addManualLibBtn" type="button">
-                <svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
-                <span>حفظ الدرس الحالي</span>
-              </button>
-            </div>
-
-            <div class="filter-bar">
-              <input id="libSearchInput" type="search" placeholder="ابحث بعنوان الدرس أو المحتوى..." />
-              <select id="libSubjectFilter">
-                <option value="">جميع المواد</option>
-                <option value="العلوم">العلوم</option>
-                <option value="اللغة العربية">اللغة العربية</option>
-                <option value="التربية الإسلامية">التربية الإسلامية</option>
-                <option value="الرياضيات">الرياضيات</option>
-                <option value="الدراسات الاجتماعية">الدراسات الاجتماعية</option>
-                <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
-                <option value="الحاسوب والتقنية">الحاسوب والتقنية</option>
-              </select>
-              <select id="libGradeFilter">
-                <option value="">جميع الصفوف</option>
-              </select>
-            </div>
-
-            <div class="library-grid" id="offlineLibraryGrid"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================= TAB 4: SETTINGS & BACKUP ================= -->
-      <section class="app-tab-view" id="tab-settings">
-        <div class="page-scroll">
-          <div class="page-inner">
-            <div class="section-header-block">
-              <h2>الإعدادات والمحركات</h2>
-              <p>تحكّم بمحرك الذكاء الاصطناعي، المظهر، حجم الخط، والنسخ الاحتياطي بين أجهزتك.</p>
-            </div>
-
-            <div class="settings-card">
-              <h3>
-                <svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/></svg>
-                <span>محرك الذكاء الاصطناعي</span>
-              </h3>
-              <p style="margin:0;font-size:0.83rem;color:var(--text-secondary);">
-                الحالة الحالية: <strong id="settingsEngineSummary">المحرك المدمج (أوفلاين)</strong>
-              </p>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button class="btn btn-primary btn-sm" id="openEngineFromSettingsBtn" type="button">تغيير المحرك ومفاتيح API</button>
-                <button class="btn btn-ghost btn-sm" id="quickOfflineSwitchBtn" type="button">تفعيل الأوفلاين الفوري</button>
-              </div>
-            </div>
-
-            <div class="settings-card">
-              <h3>
-                <svg class="icon-svg sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>
-                <span>المظهر وحجم الخط</span>
-              </h3>
-              <div class="segmented-control" id="themeSegmented">
-                <button class="seg-btn active" data-set-theme="dark" type="button">ياقوتي زجاجي</button>
-                <button class="seg-btn" data-set-theme="light" type="button">نهاري عاجي</button>
-                <button class="seg-btn" data-set-theme="smartboard" type="button">السبورة الذكية</button>
-              </div>
-              <div class="segmented-control" id="fontSizeSegmented">
-                <button class="seg-btn" data-font-size="sm" type="button">خط صغير</button>
-                <button class="seg-btn active" data-font-size="md" type="button">خط قياسي</button>
-                <button class="seg-btn" data-font-size="lg" type="button">خط كبير</button>
-              </div>
-            </div>
-
-            <div class="settings-card">
-              <h3>
-                <svg class="icon-svg sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
-                <span>النسخ الاحتياطي ونقل البيانات (Android ↔ iOS)</span>
-              </h3>
-              <p style="margin:0;font-size:0.82rem;color:var(--text-secondary);">
-                صدّر جميع محادثاتك ومكتبتك المحلية في ملف JSON واحد لنقلها بسهولة بين جهاز أندرويد وآيفون والكمبيوتر.
-              </p>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button class="btn btn-primary btn-sm" id="exportBackupJsonBtn" type="button">تصدير نسخة احتياطية (JSON)</button>
-                <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
-                  <span>استعادة نسخة (JSON)</span>
-                  <input type="file" id="importBackupJsonInput" accept=".json,application/json" style="display:none;" />
-                </label>
-              </div>
-            </div>
-
-            <div class="settings-card">
-              <h3>
-                <svg class="icon-svg sm" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
-                <span>تثبيت تطبيق الجوال (Android APK &amp; iOS)</span>
-              </h3>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <a class="btn btn-primary btn-sm" href="https://github.com/jalsydy214-sys/sama-ai-aden/releases/latest/download/Sama-AI-Aden.apk" target="_blank" rel="noopener">تحميل تطبيق أندرويد (APK)</a>
-                <button class="btn btn-ghost btn-sm" id="openInstallGuideFromSettingsBtn" type="button">طريقة التثبيت على iOS وPWA</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- NATIVE MOBILE BOTTOM TAB BAR (< 1024px) -->
-      <nav class="mobile-tab-bar" id="mobileTabBar" aria-label="التنقل السفلي">
-        <button class="mobile-tab-btn active" data-app-tab="chat" type="button">
-          <svg class="icon-svg" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
-          <span>سما AI</span>
-        </button>
-        <button class="mobile-tab-btn" data-app-tab="studio" type="button">
-          <svg class="icon-svg" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
-          <span>الأدوات</span>
-        </button>
-        <button class="mobile-tab-btn" data-app-tab="library" type="button">
-          <svg class="icon-svg" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
-          <span>مكتبتي</span>
-        </button>
-        <button class="mobile-tab-btn" data-app-tab="settings" type="button">
-          <svg class="icon-svg" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
-          <span>الإعدادات</span>
-        </button>
-      </nav>
+      </div>
     </main>
 
-    <!-- CANVAS PREVIEW DRAWER -->
-    <aside class="canvas-panel" id="canvasPanel" aria-label="مساحة العرض التفاعلية">
+    <!-- CANVAS PREVIEW DRAWER (Opens only when previewing a generated Word/PPTX/Game/Quiz) -->
+    <aside class="canvas-panel" id="canvasPanel" aria-label="مساحة العرض">
       <div class="canvas-header">
-        <h2 id="canvasTitle">مساحة العرض التفاعلية</h2>
-        <button class="icon-btn icon-only" id="closeCanvasBtn" type="button" title="إغلاق مساحة العرض" aria-label="إغلاق">
+        <h2 id="canvasTitle">معاينة المحتوى</h2>
+        <button class="icon-btn icon-only" id="closeCanvasBtn" type="button" title="إغلاق" aria-label="إغلاق">
           <svg class="icon-svg" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
       </div>
@@ -454,55 +167,78 @@
     </aside>
   </div>
 
-  <!-- BOTTOM SHEET 1: Quick Studio Launch Form -->
-  <div class="sheet-backdrop" id="studioQuickSheet" role="dialog" aria-modal="true" aria-labelledby="studioSheetTitle">
-    <div class="sheet-panel">
+  <!-- SHEET 1: SAMA SKILLS MANAGER (Manual + Self-Learned Skills) -->
+  <div class="sheet-backdrop" id="skillsModal" role="dialog" aria-modal="true" aria-labelledby="skillsModalTitle">
+    <div class="sheet-panel skills-sheet-panel">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="sheet-head">
-        <h2 id="studioSheetTitle">إنشاء مورد تعليمي سريع</h2>
-        <button class="icon-btn icon-only" id="closeStudioSheetBtn" type="button" aria-label="إغلاق">
-          <svg class="icon-svg" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-        </button>
-      </div>
-      <div class="ctx-grid" style="grid-template-columns:1fr;">
-        <div class="ctx-field">
-          <label for="qsSubject">المادة الدراسية</label>
-          <select id="qsSubject">
-            <option value="العلوم">العلوم</option>
-            <option value="اللغة العربية">اللغة العربية</option>
-            <option value="التربية الإسلامية">التربية الإسلامية</option>
-            <option value="الرياضيات">الرياضيات</option>
-            <option value="الدراسات الاجتماعية">الدراسات الاجتماعية</option>
-            <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
-            <option value="الحاسوب والتقنية">الحاسوب والتقنية</option>
-          </select>
-        </div>
-        <div class="ctx-field">
-          <label for="qsGrade">الصف الدراسي</label>
-          <input id="qsGrade" type="text" placeholder="مثال: الصف الخامس الأساسي" />
-        </div>
-        <div class="ctx-field">
-          <label for="qsLesson">عنوان الدرس</label>
-          <input id="qsLesson" type="text" placeholder="مثال: دورة الماء في الطبيعة" />
-        </div>
-        <div class="ctx-field">
-          <label for="qsNotes">أهم النقاط أو الأهداف (اختياري)</label>
-          <textarea id="qsNotes" rows="2" placeholder="اكتب الأفكار الرئيسية أو اتركها لتوليد تلقائي وفق المنهج اليمني..."></textarea>
+        <h2 id="skillsModalTitle">
+          <svg class="icon-svg sm" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+          <span>مهارات سما</span>
+        </h2>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button class="btn btn-primary btn-sm" id="showAddSkillFormBtn" type="button">+ إضافة مهارة</button>
+          <button class="icon-btn icon-only" id="closeSkillsModalBtn" type="button" aria-label="إغلاق">
+            <svg class="icon-svg" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
         </div>
       </div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
-        <button class="btn btn-ghost" id="cancelStudioSheetBtn" type="button">إلغاء</button>
-        <button class="btn btn-primary" id="runStudioSheetBtn" type="button">توليد فوري وحفظ في مكتبتي</button>
+
+      <p style="margin:0 0 12px;font-size:0.8rem;color:var(--text-secondary);line-height:1.6;">
+        كل مهارة مفعّلة تُطبَّق تلقائياً في المحرك السحابي والمدمج. يمكنك إضافتها يدوياً هنا أو طلبها من «سما» داخل الدردشة.
+      </p>
+
+      <!-- Add / Edit Skill Form -->
+      <div class="skill-form-box" id="skillFormBox" style="display:none;">
+        <div class="skill-form-head">
+          <strong id="skillFormTitle">إضافة مهارة جديدة</strong>
+          <button class="btn btn-ghost btn-sm" id="cancelSkillFormBtn" type="button">إلغاء</button>
+        </div>
+        <div class="ctx-grid" style="grid-template-columns:1fr;">
+          <div class="ctx-field">
+            <label for="skillNameInput">اسم المهارة</label>
+            <input id="skillNameInput" type="text" placeholder="مثال: تمهيد قصصي قصير من بيئة عدن" />
+          </div>
+          <div class="ctx-field">
+            <label for="skillDescInput">متى تُستخدم / الوصف</label>
+            <input id="skillDescInput" type="text" placeholder="مثال: عند تحضير أي درس أو اقتراح افتتاحية للحصة" />
+          </div>
+          <div class="ctx-field">
+            <label for="skillRulesInput">التعليمات والقواعد التفصيلية</label>
+            <textarea id="skillRulesInput" rows="3" placeholder="مثال: ابدأ دائماً بقصة قصيرة لا تتجاوز 3 أسطر تنتهي بسؤال يثير الفضول دون مقدمات طويلة..."></textarea>
+          </div>
+          <div class="ctx-field">
+            <label for="skillFormatInput">مثال أو تنسيق مفضّل (اختياري)</label>
+            <textarea id="skillFormatInput" rows="2" placeholder="مثال: القصة: ... | السؤال المثير: ..."></textarea>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+          <button class="btn btn-primary btn-sm" id="saveSkillFormBtn" type="button">حفظ المهارة</button>
+        </div>
+      </div>
+
+      <!-- Saved Skills List -->
+      <div class="skills-list" id="skillsList"></div>
+
+      <!-- Skills JSON Export / Import -->
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;margin-top:14px;padding-top:12px;border-top:1px solid var(--glass-border);">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-ghost btn-sm" id="exportSkillsJsonBtn" type="button">تصدير المهارات (JSON)</button>
+          <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
+            <span>استيراد مهارات (JSON)</span>
+            <input type="file" id="importSkillsJsonInput" accept=".json,application/json" style="display:none;" />
+          </label>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- BOTTOM SHEET 2: Engine & AI Settings -->
+  <!-- SHEET 2: ENGINE & AI PROVIDER SWITCHER -->
   <div class="sheet-backdrop" id="aiSettingsModal" role="dialog" aria-modal="true" aria-labelledby="engineSheetTitle">
     <div class="sheet-panel">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="sheet-head">
-        <h2 id="engineSheetTitle">اختيار المحرك وإعدادات الذكاء</h2>
+        <h2 id="engineSheetTitle">تبديل المحرك</h2>
         <button class="icon-btn icon-only" id="closeAiSettingsBtn" type="button" aria-label="إغلاق">
           <svg class="icon-svg" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
@@ -511,11 +247,11 @@
       <div class="engine-quick-list" id="engineQuickList">
         <button type="button" class="engine-quick-item" data-quick-engine="builtin">
           <strong>المحرك المدمج (أوفلاين)</strong>
-          <small>يعمل دون إنترنت أو مفتاح</small>
+          <small>ذاكرة سياقية + مهارات دون إنترنت</small>
         </button>
         <button type="button" class="engine-quick-item" data-quick-engine="auto-smart">
-          <strong>التوجيه الذكي (7 نماذج)</strong>
-          <small>يختار الأفضل ويتنقل تلقائياً</small>
+          <strong>السحابي الذكي (7 نماذج)</strong>
+          <small>اختيار تلقائي + تبديل فوري</small>
         </button>
       </div>
 
@@ -541,7 +277,7 @@
             <option value="auto-smart">اختيار ذكي تلقائي (الأفضل لكل طلب)</option>
             <option value="gemini-4-argon">gemini-4-argon — الأقوى والأحدث</option>
             <option value="gpt-6.2-sol">gpt-6.2-sol — العلوم والرياضيات والاختبارات</option>
-            <option value="gemini-3.8-flash">gemini-3.8-flash — سرعة فائقة للردود والألعاب</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash — سرعة فائقة</option>
             <option value="gpt-6-luna">gpt-6-luna — متوازن وشامل</option>
             <option value="claude-opus-5.5">claude-opus-5.5 — التحضير والكتابة والأناشيد</option>
             <option value="kimi-k3.1-pro">kimi-k3.1-pro — تحليل النصوص الطويلة</option>
@@ -558,119 +294,97 @@
         </div>
       </div>
 
-      <div id="aiProviderHelp" style="font-size:0.78rem;color:var(--text-secondary);background:var(--bg-subtle);padding:9px 12px;border-radius:10px;margin-top:10px;"></div>
+      <div id="aiProviderHelp" style="font-size:0.78rem;color:var(--text-secondary);background:var(--bg-glass-subtle);padding:9px 12px;border-radius:10px;margin-top:10px;"></div>
       <div id="aiTestResult" style="font-size:0.79rem;margin-top:8px;display:none;padding:8px 12px;border-radius:10px;"></div>
 
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap;">
         <button class="btn btn-ghost" id="testAiConnBtn" type="button">اختبار الاتصال</button>
-        <button class="btn btn-ghost" id="resetAiSettingsBtn" type="button">إعادة للأوفلاين</button>
-        <button class="btn btn-primary" id="saveAiSettingsBtn" type="button">حفظ الإعدادات</button>
+        <button class="btn btn-ghost" id="resetAiSettingsBtn" type="button">أوفلاين</button>
+        <button class="btn btn-primary" id="saveAiSettingsBtn" type="button">حفظ</button>
       </div>
     </div>
   </div>
 
-  <!-- BOTTOM SHEET 3: Antigravity Prompt Bridge -->
-  <div class="sheet-backdrop" id="antigravitySheet" role="dialog" aria-modal="true" aria-labelledby="agSheetTitle">
+  <!-- SHEET 3: COMPACT SETTINGS & FULL BACKUP (Opened only from Sidebar bottom) -->
+  <div class="sheet-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsSheetTitle">
     <div class="sheet-panel">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="sheet-head">
-        <h2 id="agSheetTitle">أمر Antigravity الجاهز</h2>
-        <button class="icon-btn icon-only" id="closeAgSheetBtn" type="button" aria-label="إغلاق">
+        <h2 id="settingsSheetTitle">الإعدادات والنسخ الاحتياطي</h2>
+        <button class="icon-btn icon-only" id="closeSettingsModalBtn" type="button" aria-label="إغلاق">
           <svg class="icon-svg" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
       </div>
-      <p style="font-size:0.82rem;color:var(--text-secondary);margin:0 0 10px;">
-        انسخ هذا الأمر المخصّص لدرسك الحالي لتشغيل إضافة <strong>سما AI</strong> داخل Google Antigravity مباشرة:
-      </p>
-      <div class="prompt-code" id="agPromptPreview"></div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
-        <button class="btn btn-ghost" id="editCtxFromAgBtn" type="button">تعديل بيانات الدرس</button>
-        <button class="btn btn-primary" id="copyAgPromptBtn" type="button">نسخ الأمر</button>
+
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="settings-card">
+          <h3>محرك الذكاء الاصطناعي</h3>
+          <p style="margin:0;font-size:0.81rem;color:var(--text-secondary);">
+            النشط حالياً: <strong id="settingsEngineSummary">المحرك المدمج (أوفلاين)</strong>
+          </p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" id="openEngineFromSettingsBtn" type="button">إعداد المحرك وAPI</button>
+            <button class="btn btn-ghost btn-sm" id="quickOfflineSwitchBtn" type="button">تفعيل الأوفلاين</button>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <h3>المظهر وحجم الخط</h3>
+          <div class="segmented-control" id="themeSegmented">
+            <button class="seg-btn active" data-set-theme="dark" type="button">ياقوتي زجاجي</button>
+            <button class="seg-btn" data-set-theme="light" type="button">نهاري عاجي</button>
+            <button class="seg-btn" data-set-theme="smartboard" type="button">السبورة الذكية</button>
+          </div>
+          <div class="segmented-control" id="fontSizeSegmented">
+            <button class="seg-btn" data-font-size="sm" type="button">خط صغير</button>
+            <button class="seg-btn active" data-font-size="md" type="button">خط قياسي</button>
+            <button class="seg-btn" data-font-size="lg" type="button">خط كبير</button>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <h3>النسخ الاحتياطي (المحادثات + مهارات سما)</h3>
+          <p style="margin:0;font-size:0.79rem;color:var(--text-secondary);">
+            احفظ أو انقل جميع محادثاتك السابقة ومهارات سما في ملف JSON واحد بين أجهزتك.
+          </p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" id="exportBackupJsonBtn" type="button">تصدير نسخة كاملة (JSON)</button>
+            <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
+              <span>استعادة نسخة (JSON)</span>
+              <input type="file" id="importBackupJsonInput" accept=".json,application/json" style="display:none;" />
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <h3>تثبيت التطبيق على الجوال</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a class="btn btn-primary btn-sm" href="https://github.com/jalsydy214-sys/sama-ai-aden/releases/latest/download/Sama-AI-Aden.apk" target="_blank" rel="noopener">تحميل أندرويد (APK)</a>
+            <button class="btn btn-ghost btn-sm" id="installPwaBtn" style="display:none;" type="button">تثبيت PWA فوري</button>
+          </div>
+          <p style="margin:0;font-size:0.76rem;color:var(--text-tertiary);">
+            للآيفون: افتح الرابط في Safari ← اضغط مشاركة ← إضافة إلى الشاشة الرئيسية.
+          </p>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- BOTTOM SHEET 4: Smart Mobile Install (Android APK + PWA + iOS Safari Guide) -->
-  <div class="sheet-backdrop" id="mobileAppModal" role="dialog" aria-modal="true" aria-labelledby="mobileSheetTitle">
-    <div class="sheet-panel">
-      <div class="sheet-handle" aria-hidden="true"></div>
-      <div class="sheet-head">
-        <h2 id="mobileSheetTitle">تثبيت تطبيق سما AI للجوال</h2>
-        <button class="icon-btn icon-only" id="closeMobileAppBtn" type="button" aria-label="إغلاق">
-          <svg class="icon-svg" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-        </button>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        <div class="artifact-card">
-          <div class="artifact-head">
-            <div class="artifact-title">نظام أندرويد (Android APK / PWA)</div>
-            <span class="artifact-badge">أوفلاين 100%</span>
-          </div>
-          <p class="artifact-desc">حمّل ملف <strong>Sama-AI-Aden.apk</strong> مباشرة أو ثبّت التطبيق فورياً من المتصفح.</p>
-          <div class="artifact-actions">
-            <a class="btn btn-primary btn-sm" href="https://github.com/jalsydy214-sys/sama-ai-aden/releases/latest/download/Sama-AI-Aden.apk" target="_blank" rel="noopener">تحميل ملف APK</a>
-            <button class="btn btn-ghost btn-sm" id="installPwaBtn" style="display:none;" type="button">تثبيت فوري كتطبيق</button>
-          </div>
-        </div>
-
-        <div class="artifact-card">
-          <div class="artifact-head">
-            <div class="artifact-title">نظام آيفون وآيباد (iOS Safari)</div>
-            <span class="artifact-badge">تثبيت مباشر</span>
-          </div>
-          <p class="artifact-desc">لتثبيت <strong>سما AI</strong> كتطبيق شاشة كاملة بأيقونة «سما» دون متجر:</p>
-          <ol style="margin:2px 0 0;padding-right:18px;font-size:0.81rem;color:var(--text-secondary);line-height:1.7;">
-            <li>افتح رابط <strong>سما AI</strong> في متصفح <strong>Safari</strong>.</li>
-            <li>اضغط على زر <strong>المشاركة</strong> في شريط Safari السفلي.</li>
-            <li>اختر <strong>إضافة إلى الشاشة الرئيسية</strong> ثم اضغط <strong>إضافة</strong>.</li>
-          </ol>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- BOTTOM SHEET 5: Edit Library Item -->
-  <div class="sheet-backdrop" id="libEditSheet" role="dialog" aria-modal="true" aria-labelledby="libEditTitle">
-    <div class="sheet-panel">
-      <div class="sheet-handle" aria-hidden="true"></div>
-      <div class="sheet-head">
-        <h2 id="libEditTitle">معاينة وتعديل المورد المحفوظ</h2>
-        <button class="icon-btn icon-only" id="closeLibEditBtn" type="button" aria-label="إغلاق">
-          <svg class="icon-svg" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-        </button>
-      </div>
-      <div class="ctx-grid" style="grid-template-columns:1fr;">
-        <div class="ctx-field">
-          <label for="libEditTitleInput">العنوان</label>
-          <input id="libEditTitleInput" type="text" />
-        </div>
-        <div class="ctx-field">
-          <label for="libEditContentInput">المحتوى (قابل للتعديل أوفلاين)</label>
-          <textarea id="libEditContentInput" rows="7"></textarea>
-        </div>
-      </div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap;">
-        <button class="btn btn-ghost btn-sm" id="libEditShareBtn" type="button">مشاركة</button>
-        <button class="btn btn-ghost btn-sm" id="libEditDocxBtn" type="button">تصدير Word</button>
-        <button class="btn btn-primary btn-sm" id="libEditSaveBtn" type="button">حفظ التعديلات</button>
-      </div>
-    </div>
-  </div>
-
+  <!-- Drag & Drop Overlay -->
   <div class="drop-overlay" id="dropOverlay" aria-hidden="true">
     <div class="drop-overlay-card">
       <svg class="icon-svg lg" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
-      <strong>أفلت ملف الدرس هنا لإرفاقه وتحليله فوراً</strong>
+      <strong>أفلت الملف هنا لإرفاقه في المحادثة</strong>
       <span>يدعم PDF والملفات النصية والصور</span>
     </div>
   </div>
 
   <div class="toast-container" id="toastContainer"></div>
 
-  <script src="native_bridge.js?v=5"></script>
-  <script src="storage_db.js?v=5"></script>
-  <script src="zip_builder.js?v=5"></script>
-  <script src="generators.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="native_bridge.js?v=6"></script>
+  <script src="storage_db.js?v=6"></script>
+  <script src="zip_builder.js?v=6"></script>
+  <script src="generators.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
