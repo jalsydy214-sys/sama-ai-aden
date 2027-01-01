@@ -77,14 +77,15 @@
             <img src="assets/school-logo.png" alt="سما AI" class="school-pill-dot" />
             <span>سما AI</span>
             <select id="topbarModelSelect" title="اختيار نموذج الذكاء الاصطناعي" style="background:rgba(4,16,38,0.55);color:var(--gold);border:1px solid rgba(247,148,29,0.45);border-radius:999px;padding:2px 10px;font-family:var(--font-ar);font-size:0.75rem;font-weight:800;cursor:pointer;outline:none;">
-              <option value="builtin">المحرك المدمج</option>
-              <option value="gemini-4-argon">gemini-4-argon</option>
-              <option value="gpt-6.2-sol">gpt-6.2-sol</option>
-              <option value="gemini-3.8-flash">gemini-3.8-flash</option>
-              <option value="gpt-6-luna">gpt-6-luna</option>
-              <option value="claude-opus-5.5">claude-opus-5.5</option>
-              <option value="kimi-k3.1-pro">kimi-k3.1-pro</option>
-              <option value="minimax-m3-batch">minimax-m3-batch</option>
+              <option value="auto-smart">✨ ذكي تلقائي (الأفضل)</option>
+              <option value="gemini-4-argon">💎 gemini-4-argon</option>
+              <option value="gpt-6.2-sol">☀️ gpt-6.2-sol</option>
+              <option value="gemini-3.8-flash">⚡ gemini-3.8-flash</option>
+              <option value="gpt-6-luna">🌙 gpt-6-luna</option>
+              <option value="claude-opus-5.5">🧠 claude-opus-5.5</option>
+              <option value="kimi-k3.1-pro">🚀 kimi-k3.1-pro</option>
+              <option value="minimax-m3-batch">⚙️ minimax-m3-batch</option>
+              <option value="builtin">✦ المحرك المدمج (أوفلاين)</option>
             </select>
           </div>
         </div>
@@ -242,12 +243,13 @@
         <div class="ctx-field" id="explabsPresetWrap" style="display:none;">
           <label>اختر نموذج Experiential Labs (مع تبديل تلقائي بينها عند الانشغال)</label>
           <select id="explabsModelPreset">
+            <option value="auto-smart">✨ اختيار ذكي تلقائي (تختار سما AI أفضل نموذج لكل طلب)</option>
             <option value="gemini-4-argon">💎 gemini-4-argon (الأقوى والأحدث)</option>
-            <option value="gpt-6.2-sol">☀️ gpt-6.2-sol (متطور وعالي الدقة)</option>
-            <option value="gemini-3.8-flash">⚡ gemini-3.8-flash (سريع وذكي)</option>
+            <option value="gpt-6.2-sol">☀️ gpt-6.2-sol (متطور للعلوم والرياضيات والاختبارات)</option>
+            <option value="gemini-3.8-flash">⚡ gemini-3.8-flash (فائق السرعة للردود والألعاب)</option>
             <option value="gpt-6-luna">🌙 gpt-6-luna (متقدم ومتوازن)</option>
-            <option value="claude-opus-5.5">🧠 claude-opus-5.5 (عميق للتحضير والكتابة)</option>
-            <option value="kimi-k3.1-pro">🚀 kimi-k3.1-pro (تحليل واستنتاج طويل)</option>
+            <option value="claude-opus-5.5">🧠 claude-opus-5.5 (عميق للتحضير والكتابة والأناشيد)</option>
+            <option value="kimi-k3.1-pro">🚀 kimi-k3.1-pro (تحليل النصوص الطويلة والكتب)</option>
             <option value="minimax-m3-batch">⚙️ minimax-m3-batch (معالجة شاملة وسريعة)</option>
           </select>
         </div>
