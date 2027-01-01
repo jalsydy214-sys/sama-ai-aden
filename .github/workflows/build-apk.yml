@@ -22,7 +22,7 @@ jobs:
       - name: Prepare web assets and school launcher icon
         run: |
           mkdir -p android/app/src/main/assets/www/assets
-          cp index.html styles.css app.js generators.js zip_builder.js manifest.webmanifest sw.js android/app/src/main/assets/www/
+          cp index.html styles.css native_bridge.js storage_db.js app.js generators.js zip_builder.js manifest.json manifest.webmanifest sw.js android/app/src/main/assets/www/
           cp assets/* android/app/src/main/assets/www/assets/
           mkdir -p android/app/src/main/res/mipmap-xhdpi android/app/src/main/res/mipmap-xxxhdpi
           cp assets/icon-192.png android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
