@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
   <!-- Ambient Spatial Mascot Wallpaper + Aurora Canvas + 2% Tactile Noise -->
@@ -250,8 +250,8 @@
           <small>ذاكرة سياقية + مهارات دون إنترنت</small>
         </button>
         <button type="button" class="engine-quick-item" data-quick-engine="auto-smart">
-          <strong>السحابي الذكي (7 نماذج)</strong>
-          <small>اختيار تلقائي + تبديل فوري</small>
+          <strong>السحابي الذكي (8 نماذج)</strong>
+          <small>يضم gemini-4-neon + تبديل فوري</small>
         </button>
       </div>
 
@@ -260,7 +260,7 @@
           <label for="aiProviderSelect">مزوّد الذكاء الاصطناعي</label>
           <select id="aiProviderSelect">
             <option value="builtin">المحرك المدمج الدائم (أوفلاين — دون مفتاح)</option>
-            <option value="explabs">Experiential Labs (7 نماذج مع تبديل تلقائي)</option>
+            <option value="explabs">Experiential Labs (8 نماذج مع تبديل تلقائي)</option>
             <option value="openrouter">OpenRouter (نماذج مفتوحة المصدر مجانية)</option>
             <option value="gemini">Google Gemini API (Google AI Studio)</option>
             <option value="groq">Groq (نماذج Llama فائقة السرعة)</option>
@@ -275,7 +275,8 @@
           <label for="explabsModelPreset">نموذج Experiential Labs</label>
           <select id="explabsModelPreset">
             <option value="auto-smart">اختيار ذكي تلقائي (الأفضل لكل طلب)</option>
-            <option value="gemini-4-argon">gemini-4-argon — الأقوى والأحدث</option>
+            <option value="gemini-4-neon">gemini-4-neon — الأحدث والأقوى (Flagship)</option>
+            <option value="gemini-4-argon">gemini-4-argon — تحليل متقدم وإنتاج شامل</option>
             <option value="gpt-6.2-sol">gpt-6.2-sol — العلوم والرياضيات والاختبارات</option>
             <option value="gemini-3.8-flash">gemini-3.8-flash — سرعة فائقة</option>
             <option value="gpt-6-luna">gpt-6-luna — متوازن وشامل</option>
@@ -286,7 +287,7 @@
         </div>
         <div class="ctx-field" id="aiModelWrap">
           <label for="aiModelInput">اسم النموذج (Model ID)</label>
-          <input id="aiModelInput" type="text" dir="ltr" value="gemini-4-argon" />
+          <input id="aiModelInput" type="text" dir="ltr" value="gemini-4-neon" />
         </div>
         <div class="ctx-field" id="aiEndpointWrap" style="display:none;">
           <label for="aiEndpointInput">رابط الخادم المحلي</label>
@@ -393,10 +394,10 @@
 
   <div class="toast-container" id="toastContainer"></div>
 
-  <script src="native_bridge.js?v=7"></script>
-  <script src="storage_db.js?v=7"></script>
-  <script src="zip_builder.js?v=7"></script>
-  <script src="generators.js?v=7"></script>
-  <script src="app.js?v=7"></script>
+  <script src="native_bridge.js?v=8"></script>
+  <script src="storage_db.js?v=8"></script>
+  <script src="zip_builder.js?v=8"></script>
+  <script src="generators.js?v=8"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

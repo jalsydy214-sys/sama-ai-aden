@@ -1,13 +1,13 @@
-const CACHE_NAME = 'sama-ai-aden-v7';
+const CACHE_NAME = 'sama-ai-aden-v8';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=7',
-  './native_bridge.js?v=7',
-  './storage_db.js?v=7',
-  './zip_builder.js?v=7',
-  './generators.js?v=7',
-  './app.js?v=7',
+  './styles.css?v=8',
+  './native_bridge.js?v=8',
+  './storage_db.js?v=8',
+  './zip_builder.js?v=8',
+  './generators.js?v=8',
+  './app.js?v=8',
   './manifest.json?v=4',
   './manifest.webmanifest',
   './assets/sama-mascot.png',
