@@ -12,6 +12,12 @@
   const STORAGE_AI = 'sama_ai_provider_v1';
 
   const PROVIDER_DEFAULTS = {
+    explabs: {
+      model: 'gemini-3.8-flash',
+      endpoint: 'https://api.experientiallabs.ai/v1/chat/completions',
+      needsKey: true,
+      help: 'مزوّد Experiential Labs (https://api.experientiallabs.ai/v1) مع نموذج gemini-3.8-flash — أدخل مفتاح EXPLABS_API_KEY الخاص بك هنا (أو اضبطه كمتغير بيئة عند التشغيل المحلي).'
+    },
     builtin: {
       model: '',
       endpoint: '',
@@ -57,17 +63,40 @@
     try { localStorage.setItem(STORAGE_AI, JSON.stringify(aiConfig)); } catch (e) {}
   }
 
-  async function callExternalLlm(promptText, ctx) {
-    if (!aiConfig || aiConfig.provider === 'builtin') return null;
-    if (PROVIDER_DEFAULTS[aiConfig.provider]?.needsKey && !aiConfig.apiKey) return null;
+  async function callExternalLlm(promptText, ctx, overrideCfg = null) {
+    const cfg = overrideCfg || aiConfig;
+    if (!cfg || cfg.provider === 'builtin') return null;
+    if (PROVIDER_DEFAULTS[cfg.provider]?.needsKey && !cfg.apiKey && !(serverOnline && cfg.provider === 'explabs')) return null;
 
     const systemPrompt = `أنت سما AI، المساعدة الذكية الشاملة لمدارس سماء عدن الأهلية النموذجية وفق المنهج اليمني المعتمد في عدن.
 أجب باللغة العربية الفصحى الواضحة وبأسلوب تربوي منظّم ومختصر يربط الأمثلة ببيئة عدن واليمن ويراعي الفئة العمرية (${ctx.grade}) والفروق الفردية.
 بيانات الدرس الحالية: المادة (${ctx.subject})، الوحدة (${ctx.unit})، الدرس (${ctx.lesson})، الربط البيئي (${ctx.adenContext}).`;
 
-    if (aiConfig.provider === 'gemini') {
-      const model = aiConfig.model || 'gemini-2.5-flash';
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(aiConfig.apiKey)}`;
+    // When running via local PowerShell server, proxy OpenAI-compatible calls through /api/chat (supports $env:EXPLABS_API_KEY & avoids CORS)
+    if (serverOnline && (cfg.provider === 'explabs' || cfg.provider === 'openrouter' || cfg.provider === 'groq')) {
+      const proxyRes = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider: cfg.provider,
+          endpoint: PROVIDER_DEFAULTS[cfg.provider].endpoint,
+          apiKey: cfg.apiKey || '',
+          model: cfg.model || PROVIDER_DEFAULTS[cfg.provider].model,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: promptText }
+          ]
+        })
+      });
+      if (!proxyRes.ok) throw new Error(`Proxy HTTP ${proxyRes.status}`);
+      const proxyData = await proxyRes.json();
+      if (proxyData.error) throw new Error(proxyData.error);
+      return proxyData?.choices?.[0]?.message?.content || null;
+    }
+
+    if (cfg.provider === 'gemini') {
+      const model = cfg.model || 'gemini-2.5-flash';
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -81,12 +110,12 @@
       return data?.candidates?.[0]?.content?.parts?.[0]?.text || null;
     }
 
-    const endpoint = aiConfig.provider === 'ollama'
-      ? (aiConfig.endpoint || PROVIDER_DEFAULTS.ollama.endpoint)
-      : PROVIDER_DEFAULTS[aiConfig.provider].endpoint;
+    const endpoint = cfg.provider === 'ollama'
+      ? (cfg.endpoint || PROVIDER_DEFAULTS.ollama.endpoint)
+      : PROVIDER_DEFAULTS[cfg.provider].endpoint;
     const headers = { 'Content-Type': 'application/json' };
-    if (aiConfig.apiKey) headers['Authorization'] = `Bearer ${aiConfig.apiKey}`;
-    if (aiConfig.provider === 'openrouter') {
+    if (cfg.apiKey) headers['Authorization'] = `Bearer ${cfg.apiKey}`;
+    if (cfg.provider === 'openrouter') {
       headers['HTTP-Referer'] = window.location.origin;
       headers['X-Title'] = 'Sama AI - Sama Aden Schools';
     }
@@ -95,7 +124,7 @@
       method: 'POST',
       headers,
       body: JSON.stringify({
-        model: aiConfig.model || PROVIDER_DEFAULTS[aiConfig.provider].model,
+        model: cfg.model || PROVIDER_DEFAULTS[cfg.provider].model,
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: promptText }
@@ -103,7 +132,7 @@
         temperature: 0.7
       })
     });
-    if (!res.ok) throw new Error(`${aiConfig.provider} HTTP ${res.status}`);
+    if (!res.ok) throw new Error(`${cfg.provider} HTTP ${res.status}`);
     const data = await res.json();
     return data?.choices?.[0]?.message?.content || null;
   }
@@ -1103,6 +1132,41 @@
       syncUi(true);
       modal.style.display = 'none';
       toast('✦ تم التفعيل على المحرك المدمج الدائم (لا يحتاج مفتاح API)');
+    };
+    const testRes = $('aiTestResult');
+    $('testAiConnBtn').onclick = async () => {
+      const tmpCfg = {
+        provider: provSel.value,
+        apiKey: keyInput.value.trim(),
+        model: modelInput.value.trim() || (PROVIDER_DEFAULTS[provSel.value]?.model || ''),
+        endpoint: epInput.value.trim() || (PROVIDER_DEFAULTS[provSel.value]?.endpoint || '')
+      };
+      testRes.style.display = 'block';
+      if (tmpCfg.provider === 'builtin') {
+        testRes.style.background = 'rgba(16,185,129,0.18)';
+        testRes.style.color = '#6ee7b7';
+        testRes.textContent = '✅ المحرك المدمج الدائم جاهز ويعمل دون الحاجة لمفتاح API.';
+        return;
+      }
+      testRes.style.background = 'rgba(92,200,242,0.16)';
+      testRes.style.color = '#bae8fb';
+      testRes.textContent = '⏳ جاري اختبار الاتصال بـ ' + tmpCfg.model + '...';
+      try {
+        const reply = await callExternalLlm('قل مرحباً باختصار من سما AI.', getContext(), tmpCfg);
+        if (reply) {
+          testRes.style.background = 'rgba(16,185,129,0.18)';
+          testRes.style.color = '#6ee7b7';
+          testRes.textContent = '✅ تم الاتصال بنجاح! رد النموذج: ' + reply.slice(0, 100);
+        } else {
+          testRes.style.background = 'rgba(247,148,29,0.18)';
+          testRes.style.color = '#fde68a';
+          testRes.textContent = '⚠️ يرجى إدخال مفتاح API أولاً.';
+        }
+      } catch (err) {
+        testRes.style.background = 'rgba(229,37,33,0.18)';
+        testRes.style.color = '#fca5a5';
+        testRes.textContent = '❌ تعذّر الاتصال: ' + (err.message || 'تحقق من المفتاح أو الإنترنت');
+      }
     };
     $('saveAiSettingsBtn').onclick = () => {
       aiConfig = {
