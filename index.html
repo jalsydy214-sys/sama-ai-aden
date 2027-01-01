@@ -78,6 +78,7 @@
             <span>سما AI</span>
             <select id="topbarModelSelect" title="اختيار نموذج الذكاء الاصطناعي" style="background:rgba(4,16,38,0.55);color:var(--gold);border:1px solid rgba(247,148,29,0.45);border-radius:999px;padding:2px 10px;font-family:var(--font-ar);font-size:0.75rem;font-weight:800;cursor:pointer;outline:none;">
               <option value="builtin">المحرك المدمج</option>
+              <option value="gemini-4-argon">gemini-4-argon</option>
               <option value="gemini-3.8-flash">gemini-3.8-flash</option>
               <option value="gpt-6-luna">gpt-6-luna</option>
               <option value="claude-opus-5.5">claude-opus-5.5</option>
@@ -223,7 +224,7 @@
         <div class="ctx-field">
           <label>مزوّد الذكاء الاصطناعي</label>
           <select id="aiProviderSelect">
-            <option value="explabs">🚀 Experiential Labs — (gemini-3.8-flash / gpt-6-luna / claude-opus-5.5)</option>
+            <option value="explabs">🚀 Experiential Labs — (gemini-4-argon / gemini-3.8-flash / gpt-6-luna / claude-opus-5.5)</option>
             <option value="builtin">✦ المحرك المدمج الدائم (مجاني — يعمل دون مفتاح ودون إنترنت)</option>
             <option value="openrouter">🌐 OpenRouter — نماذج مفتوحة المصدر مجانية (Llama / Gemma / Qwen)</option>
             <option value="gemini">✨ Google Gemini API — مجاني من Google AI Studio</option>
@@ -238,6 +239,7 @@
         <div class="ctx-field" id="explabsPresetWrap" style="display:none;">
           <label>اختر نموذج Experiential Labs (مع تبديل تلقائي بينها عند الانشغال)</label>
           <select id="explabsModelPreset">
+            <option value="gemini-4-argon">💎 gemini-4-argon (الأقوى والأحدث)</option>
             <option value="gemini-3.8-flash">⚡ gemini-3.8-flash (سريع وذكي)</option>
             <option value="gpt-6-luna">🌙 gpt-6-luna (متقدم ومتوازن)</option>
             <option value="claude-opus-5.5">🧠 claude-opus-5.5 (عميق للتحضير والكتابة)</option>
