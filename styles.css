@@ -455,8 +455,8 @@ body.light-theme .aurora-orb.gold {
 }
 
 .topbar {
-  height: 52px;
-  min-height: 52px;
+  height: 54px;
+  min-height: 54px;
   padding: 0 12px;
   padding-top: constant(safe-area-inset-top);
   padding-top: env(safe-area-inset-top);
@@ -477,6 +477,10 @@ body.light-theme .aurora-orb.gold {
 
 .topbar-right, .topbar-left { display: flex; align-items: center; gap: 6px; min-width: 0; flex-shrink: 0; }
 .header-brand { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+
+.status-pulse-dot.offline { background: var(--accent-gold); }
+.status-pulse-dot.offline::after { background: var(--accent-gold); }
+.live-dot { margin-right: 2px; }
 
 .header-emblem {
   width: 30px;
@@ -1890,7 +1894,11 @@ body.light-theme .sheet-handle { background: rgba(15, 23, 42, 0.16); }
 @media (max-width: 360px) {
   .topbar { padding: 0 6px; gap: 4px; }
   .topbar-right, .topbar-left { gap: 4px; }
-  .header-emblem { width: 25px; height: 25px; }
+  .status-pulse-dot.offline { background: var(--accent-gold); }
+.status-pulse-dot.offline::after { background: var(--accent-gold); }
+.live-dot { margin-right: 2px; }
+
+.header-emblem { width: 25px; height: 25px; }
   .header-title { font-size: 0.84rem; }
   .engine-status-pill { max-width: 92px; padding: 0 7px; font-size: 0.69rem; height: 32px; }
   .icon-btn.icon-only { width: 32px; height: 32px; min-width: 32px; }

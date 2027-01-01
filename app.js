@@ -22,7 +22,8 @@
     notify: async () => ({ ok: false })
   };
 
-  const STORAGE_AI = 'sama_ai_provider_v1';
+  const STORAGE_AI_LEGACY = 'sama_ai_provider_v1';
+  const STORAGE_AI = 'sama_ai_provider_v2';
   const STORAGE_THEME = 'sama_ai_theme_v3';
   const STORAGE_FONT = 'sama_ai_fontsize_v1';
 
@@ -120,8 +121,9 @@
     };
   }
 
-  let aiConfig = { provider: 'builtin', apiKey: '', model: '', endpoint: '' };
+  let aiConfig = { provider: 'explabs', apiKey: '', model: 'auto-smart', endpoint: '', forceOffline: false };
   let serverOnline = false;
+  let serverHasApiKey = false;
   let conversations = [];
   let skills = [];
   let activeChatId = null;
@@ -297,19 +299,47 @@
 
   async function checkServerHealth() {
     const plat = Native.getPlatform();
-    if (plat === 'electron') { $('serverText').textContent = 'سطح المكتب · أوفلاين 100%'; return; }
-    if (plat === 'android' || plat === 'ios') { $('serverText').textContent = `تطبيق ${plat === 'ios' ? 'iOS' : 'Android'} · أوفلاين 100%`; return; }
-    try {
-      const r = await fetch('/api/health');
-      const data = await r.json();
-      if (data && data.ok) {
-        serverOnline = true;
-        $('serverText').textContent = 'خادم محلي متصل · حفظ تلقائي';
-        return;
-      }
-    } catch (e) {}
+    if (plat === 'electron') {
+      $('serverText').textContent = navigator.onLine ? 'سطح المكتب · سحابي تلقائي + أوفلاين' : 'سطح المكتب · وضع الأوفلاين';
+      updateLiveStatusDot();
+      return;
+    }
+    if (plat === 'android' || plat === 'ios') {
+      $('serverText').textContent = navigator.onLine ? `تطبيق ${plat === 'ios' ? 'iOS' : 'Android'} · سحابي تلقائي` : `تطبيق ${plat === 'ios' ? 'iOS' : 'Android'} · أوفلاين`;
+      updateLiveStatusDot();
+      return;
+    }
+    if (navigator.onLine) {
+      try {
+        const r = await fetchWithTimeout('/api/health', { method: 'GET' }, 4000);
+        if (r.ok) {
+          const data = await r.json();
+          if (data && data.ok) {
+            serverOnline = true;
+            serverHasApiKey = Boolean(data.hasServerKey);
+            $('serverText').textContent = data.mode === 'cloudflare-pages'
+              ? 'متصل بسحابة Cloudflare · جاهز أوفلاين'
+              : 'متصل بالخادم المحلي · جاهز أوفلاين';
+            updateLiveStatusDot();
+            return;
+          }
+        }
+      } catch (e) {}
+    }
     serverOnline = false;
-    $('serverText').textContent = navigator.onLine ? 'ويب PWA · يعمل أوفلاين 100%' : 'وضع الأوفلاين النشط';
+    serverHasApiKey = false;
+    $('serverText').textContent = navigator.onLine ? 'ويب PWA · سحابي تلقائي + أوفلاين' : 'وضع الأوفلاين النشط';
+    updateLiveStatusDot();
+  }
+
+  function updateLiveStatusDot() {
+    const dot = $('liveStatusDot');
+    if (!dot) return;
+    const onlineActive = navigator.onLine && !aiConfig.forceOffline && aiConfig.provider !== 'builtin';
+    dot.classList.toggle('offline', !onlineActive);
+    dot.title = onlineActive
+      ? 'الذكاء السحابي نشط تلقائياً (تبديل فوري بين 11 نموذجاً)'
+      : (aiConfig.forceOffline ? 'الوضع الأوفلاين اليدوي مفعّل' : 'الوضع المدمج أوفلاين');
   }
 
   // ==================== PERMANENT INDEXEDDB CONVERSATIONS ====================
@@ -1413,12 +1443,37 @@
     return { text: replyText, artifacts, suggestedSkill: prefSuggestion };
   }
 
-  // ==================== CLOUD AI ROUTER (WITH FULL MEMORY + SKILLS + ACTIVE ARTIFACT) ====================
+  // ==================== CLOUD AI ROUTER (ONLINE-FIRST DEFAULT + SILENT 11-MODEL FAILOVER) ====================
   function loadAiConfig() {
+    const defaultOnline = { provider: 'explabs', apiKey: '', model: 'auto-smart', endpoint: '', forceOffline: false };
     try {
-      const raw = localStorage.getItem(STORAGE_AI);
-      if (raw) aiConfig = Object.assign({ provider: 'builtin', apiKey: '', model: '', endpoint: '' }, JSON.parse(raw));
-    } catch (e) {}
+      const rawV2 = localStorage.getItem(STORAGE_AI);
+      if (rawV2) {
+        const parsed = JSON.parse(rawV2);
+        aiConfig = Object.assign({}, defaultOnline, parsed);
+        // Never remain stuck on stale builtin unless user explicitly enabled forceOffline
+        if (aiConfig.provider === 'builtin' && !aiConfig.forceOffline) {
+          aiConfig.provider = 'explabs';
+          aiConfig.model = 'auto-smart';
+        }
+        return;
+      }
+      // Migrate from legacy v1: preserve any user API key, but OVERRIDE stale offline/builtin default to Online-First!
+      const rawV1 = localStorage.getItem(STORAGE_AI_LEGACY);
+      if (rawV1) {
+        const legacy = JSON.parse(rawV1);
+        if (legacy && legacy.provider && legacy.provider !== 'builtin') {
+          aiConfig = Object.assign({}, defaultOnline, legacy, { forceOffline: false });
+        } else {
+          aiConfig = Object.assign({}, defaultOnline, { apiKey: (legacy && legacy.apiKey) || '' });
+        }
+      } else {
+        aiConfig = Object.assign({}, defaultOnline);
+      }
+      saveAiConfig();
+    } catch (e) {
+      aiConfig = Object.assign({}, defaultOnline);
+    }
   }
 
   function saveAiConfig() {
@@ -1454,8 +1509,12 @@
   async function callExternalLlm(promptText, chat, overrideCfg = null, onStatus = null) {
     const cfg = overrideCfg || aiConfig;
     const isDesktopElectron = Boolean(window.SamaElectron && window.SamaElectron.chatProxy);
-    if (!cfg || cfg.provider === 'builtin') return null;
-    if (PROVIDER_DEFAULTS[cfg.provider]?.needsKey && !cfg.apiKey && !((serverOnline || isDesktopElectron) && cfg.provider === 'explabs')) return null;
+    if (!cfg || cfg.forceOffline || cfg.provider === 'builtin') return null;
+    if (!navigator.onLine && cfg.provider !== 'ollama') return null;
+
+    const canUseProxy = (serverOnline || isDesktopElectron || window.location.protocol.startsWith('http')) &&
+      (cfg.provider === 'explabs' || cfg.provider === 'openrouter' || cfg.provider === 'groq');
+    if (PROVIDER_DEFAULTS[cfg.provider]?.needsKey && !cfg.apiKey && !canUseProxy) return null;
 
     const ctx = getActiveContext();
     const skillsBlock = buildSkillsPromptBlock();
@@ -1487,11 +1546,17 @@
           model: modelToUse,
           messages: fullMessages
         });
-        if (eData && eData.error) throw new Error(eData.error);
+        if (eData && eData.error) {
+          const e = new Error(eData.error);
+          if (/missing api key|401/i.test(String(eData.error))) e.noRetry = true;
+          throw e;
+        }
         return eData?.choices?.[0]?.message?.content || null;
       }
 
-      if (serverOnline && (cfg.provider === 'explabs' || cfg.provider === 'openrouter' || cfg.provider === 'groq')) {
+      // On HTTP/HTTPS origins (Cloudflare Pages / localhost), hit /api/chat proxy first!
+      if ((serverOnline || (!cfg.apiKey && window.location.protocol.startsWith('http'))) &&
+          (cfg.provider === 'explabs' || cfg.provider === 'openrouter' || cfg.provider === 'groq')) {
         const proxyRes = await fetchWithTimeout('/api/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1503,9 +1568,18 @@
             messages: fullMessages
           })
         }, 14000);
+        if (proxyRes.status === 401 || proxyRes.status === 404) {
+          const e = new Error(`Proxy HTTP ${proxyRes.status}`);
+          e.noRetry = true;
+          throw e;
+        }
         if (!proxyRes.ok) throw new Error(`Proxy HTTP ${proxyRes.status}`);
         const proxyData = await proxyRes.json();
-        if (proxyData.error) throw new Error(proxyData.error);
+        if (proxyData.error) {
+          const e = new Error(proxyData.error);
+          if (/missing api key|unauthorized/i.test(String(proxyData.error))) e.noRetry = true;
+          throw e;
+        }
         return proxyData?.choices?.[0]?.message?.content || null;
       }
 
@@ -1524,6 +1598,11 @@
         headers,
         body: JSON.stringify({ model: modelToUse, messages: fullMessages, temperature: 0.7 })
       }, 12000);
+      if (res.status === 401) {
+        const e = new Error(`${cfg.provider} HTTP 401`);
+        e.noRetry = true;
+        throw e;
+      }
       if (!res.ok) throw new Error(`${cfg.provider} (${modelToUse}) HTTP ${res.status}`);
       const data = await res.json();
       return data?.choices?.[0]?.message?.content || null;
@@ -1531,7 +1610,7 @@
 
     if (cfg.provider === 'gemini') {
       const model = cfg.model || 'gemini-2.5-flash';
-      if (onStatus) onStatus(`جاري المعالجة عبر ${model}...`);
+      if (onStatus) onStatus(`سما تفكّر عبر ${model}...`);
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
       const geminiContents = [...allHistory, { role: 'user', content: promptText }].map((m) => ({
         role: m.role === 'assistant' ? 'model' : 'user',
@@ -1556,7 +1635,7 @@
       let lastErr = null;
       for (let i = 0; i < candidates.length; i++) {
         const m = candidates[i];
-        if (onStatus) onStatus(i === 0 ? `سما تفكّر عبر ${m}...` : `انتقال تلقائي سريع إلى ${m}...`);
+        if (onStatus) onStatus(i === 0 ? `سما تفكّر وتجهّز لك...` : `انتقال تلقائي سريع إلى ${m}...`);
         try {
           const textOut = await invokeOpenAiCompat(m);
           if (textOut) {
@@ -1564,8 +1643,9 @@
             return { text: textOut, modelUsed: m, switched: i > 0 };
           }
         } catch (err) {
-          modelCooldownUntil[m] = Date.now() + MODEL_COOLDOWN_MS;
           lastErr = err;
+          if (err && err.noRetry) break;
+          modelCooldownUntil[m] = Date.now() + MODEL_COOLDOWN_MS;
         }
       }
       throw lastErr || new Error('All models unavailable');
@@ -1826,7 +1906,8 @@
             ${skillSuggestHtml}
             <div class="msg-floating-actions">
               <button class="msg-mini-btn" type="button" data-copy-msg="${mIdx}">${SVG.copy}<span>نسخ</span></button>
-              <button class="msg-mini-btn" type="button" data-share-msg="${mIdx}">${SVG.share}<span>مشاركة</span></button>
+              <button class="msg-mini-btn" type="button" data-edit-msg="${mIdx}">${SVG.edit}<span>تعديل</span></button>
+              <button class="msg-mini-btn" type="button" data-share-msg="${mIdx}">${SVG.share}<span>تصدير / مشاركة</span></button>
               <button class="msg-mini-btn" type="button" data-regen-msg="${mIdx}">${SVG.refresh}<span>إعادة توليد</span></button>
             </div>
           </div>
@@ -1946,9 +2027,24 @@
       });
     });
 
+    container.querySelectorAll('[data-edit-msg]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const msg = chat.messages[Number(btn.getAttribute('data-edit-msg'))];
+        const art = msg && msg.artifacts && msg.artifacts[0];
+        const input = $('composerInput');
+        input.value = art ? `عدّل على ${artifactMeta(art.type).title}: ` : 'عدّل الرد السابق ليكون: ';
+        input.focus();
+        updateSendBtnState();
+      });
+    });
+
     container.querySelectorAll('[data-share-msg]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const msg = chat.messages[Number(btn.getAttribute('data-share-msg'))];
+        if (msg && msg.artifacts && msg.artifacts[0]) {
+          quickExportArtifact(msg.artifacts[0]);
+          return;
+        }
         const r = await Native.shareText({ title: `سما AI — ${chat.title}`, text: msg.text });
         toast(r.method === 'clipboard' || r.method === 'execCommand' ? 'تم نسخ النص للمشاركة' : 'تمت المشاركة');
       });
@@ -2005,13 +2101,12 @@
         let finalText = offlineReply.text;
         let modelUsed = 'المحرك المدمج';
 
-        if (aiConfig.provider !== 'builtin' && !offlineReply.createdSkillId) {
+        if (!aiConfig.forceOffline && aiConfig.provider !== 'builtin' && navigator.onLine && !offlineReply.createdSkillId) {
           const updateTyping = (statusMsg) => {
             const lbl = $('samaTypingLabel');
             if (lbl) lbl.textContent = statusMsg;
           };
           try {
-            // Pass chat WITHOUT the latest user message (callExternalLlm appends promptText cleanly)
             const chatForLlm = Object.assign({}, chat, { messages: chat.messages.slice(0, -1) });
             const llmRes = await callExternalLlm(text, chatForLlm, null, updateTyping);
             if (llmRes && llmRes.text && llmRes.text.trim()) {
@@ -2559,23 +2654,22 @@
 
   // ==================== ENGINE & COMPACT SETTINGS SHEETS ====================
   function updateEngineStatusPill() {
-    const lbl = $('engineStatusLabel');
     const summary = $('settingsEngineSummary');
+    const forceToggle = $('forceOfflineToggle');
+    if (forceToggle) forceToggle.checked = Boolean(aiConfig.forceOffline);
     document.querySelectorAll('.engine-quick-item').forEach((b) => b.classList.remove('active'));
 
-    if (aiConfig.provider === 'builtin') {
-      if (lbl) lbl.textContent = 'أوفلاين';
-      if (summary) summary.textContent = 'المحرك المدمج الدائم (أوفلاين)';
+    if (aiConfig.forceOffline || aiConfig.provider === 'builtin') {
+      if (summary) summary.textContent = aiConfig.forceOffline ? 'الوضع الأوفلاين اليدوي (مفعّل)' : 'المحرك المدمج الدائم (أوفلاين)';
       document.querySelector('[data-quick-engine="builtin"]')?.classList.add('active');
     } else if (aiConfig.provider === 'explabs') {
       const isAuto = !aiConfig.model || aiConfig.model === 'auto-smart';
-      if (lbl) lbl.textContent = isAuto ? 'ذكي' : aiConfig.model;
-      if (summary) summary.textContent = isAuto ? 'Experiential Labs · التوجيه الذكي (11 نموذجاً)' : `Experiential Labs · ${aiConfig.model}`;
+      if (summary) summary.textContent = isAuto ? 'Experiential Labs · التوجيه السحابي التلقائي (11 نموذجاً)' : `Experiential Labs · ${aiConfig.model}`;
       if (isAuto) document.querySelector('[data-quick-engine="auto-smart"]')?.classList.add('active');
     } else {
-      if (lbl) lbl.textContent = aiConfig.model || aiConfig.provider;
       if (summary) summary.textContent = `${aiConfig.provider} · ${aiConfig.model || ''}`;
     }
+    updateLiveStatusDot();
   }
 
   function initEngineAndSettingsSheets() {
@@ -2618,7 +2712,7 @@
     });
 
     const openAiSheet = () => {
-      provSel.value = aiConfig.provider || 'builtin';
+      provSel.value = aiConfig.provider || 'explabs';
       keyInput.value = aiConfig.apiKey || '';
       modelInput.value = aiConfig.model || (PROVIDER_DEFAULTS[provSel.value]?.model || '');
       epInput.value = aiConfig.endpoint || (PROVIDER_DEFAULTS[provSel.value]?.endpoint || '');
@@ -2628,26 +2722,33 @@
       openSheet('aiSettingsModal');
     };
 
-    $('openAiSettingsBtn').onclick = openAiSheet;
+    if ($('openAiSettingsBtn')) $('openAiSettingsBtn').onclick = openAiSheet;
     $('openEngineFromSettingsBtn').onclick = () => { closeSheet('settingsModal'); openAiSheet(); };
     provSel.onchange = () => syncUi(true);
     $('closeAiSettingsBtn').onclick = () => closeSheet('aiSettingsModal');
     aiModal.addEventListener('click', (e) => { if (e.target === aiModal) closeSheet('aiSettingsModal'); });
 
     $('resetAiSettingsBtn').onclick = () => {
-      aiConfig = { provider: 'builtin', apiKey: '', model: '', endpoint: '' };
+      aiConfig = { provider: 'builtin', apiKey: '', model: '', endpoint: '', forceOffline: true };
       saveAiConfig();
       updateEngineStatusPill();
       closeSheet('aiSettingsModal');
-      toast('تم التفعيل على المحرك المدمج (أوفلاين)');
+      toast('تم التفعيل على الوضع الأوفلاين اليدوي');
     };
 
-    $('quickOfflineSwitchBtn').onclick = () => {
-      aiConfig = { provider: 'builtin', apiKey: '', model: '', endpoint: '' };
-      saveAiConfig();
-      updateEngineStatusPill();
-      toast('تم التفعيل على المحرك المدمج (أوفلاين)');
-    };
+    const forceToggle = $('forceOfflineToggle');
+    if (forceToggle) {
+      forceToggle.onchange = () => {
+        aiConfig.forceOffline = forceToggle.checked;
+        if (!aiConfig.forceOffline && aiConfig.provider === 'builtin') {
+          aiConfig.provider = 'explabs';
+          aiConfig.model = 'auto-smart';
+        }
+        saveAiConfig();
+        updateEngineStatusPill();
+        toast(aiConfig.forceOffline ? 'تم تفعيل الوضع الأوفلاين اليدوي' : 'تم استئناف التوجيه السحابي التلقائي');
+      };
+    }
 
     $('testAiConnBtn').onclick = async () => {
       const tmpCfg = {
@@ -2689,7 +2790,8 @@
         provider: provSel.value,
         apiKey: keyInput.value.trim(),
         model: modelInput.value.trim() || (PROVIDER_DEFAULTS[provSel.value]?.model || ''),
-        endpoint: epInput.value.trim() || (PROVIDER_DEFAULTS[provSel.value]?.endpoint || '')
+        endpoint: epInput.value.trim() || (PROVIDER_DEFAULTS[provSel.value]?.endpoint || ''),
+        forceOffline: provSel.value === 'builtin'
       };
       saveAiConfig();
       updateEngineStatusPill();
@@ -2809,8 +2911,16 @@
       });
     }
 
-    window.addEventListener('online', checkServerHealth);
-    window.addEventListener('offline', checkServerHealth);
+    window.addEventListener('online', () => {
+      // Clear model cooldowns and automatically resume Online-First AI!
+      Object.keys(modelCooldownUntil).forEach((k) => delete modelCooldownUntil[k]);
+      checkServerHealth();
+      updateLiveStatusDot();
+    });
+    window.addEventListener('offline', () => {
+      checkServerHealth();
+      updateLiveStatusDot();
+    });
   }
 
   // ==================== INIT ====================

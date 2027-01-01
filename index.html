@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=10" />
 </head>
 <body>
   <!-- Ambient Spatial Mascot Wallpaper + Aurora Canvas + 2% Tactile Noise -->
@@ -96,7 +96,7 @@
 
     <!-- MAIN CHAT-FIRST COLUMN (3 Clean Elements Only: 52px Topbar · Chat Canvas · Floating Composer) -->
     <main class="chat-main">
-      <!-- ELEMENT 1: Ultra-Clean 52px Top Bar -->
+      <!-- ELEMENT 1: Ultra-Clean 54px Top Bar (No Bulky Engine Dropdown) -->
       <header class="topbar">
         <div class="topbar-right">
           <button class="icon-btn icon-only" id="toggleSidebarBtn" title="القائمة والمحادثات والمهارات" aria-label="القائمة الجانبية">
@@ -105,14 +105,11 @@
           <div class="header-brand">
             <img src="assets/sama-mascot.png" alt="سما AI" class="header-emblem" />
             <span class="header-title">سما AI</span>
+            <span class="status-pulse-dot live-dot" id="liveStatusDot" title="الذكاء السحابي نشط تلقائياً"></span>
           </div>
         </div>
 
         <div class="topbar-left">
-          <button class="engine-status-pill" id="openAiSettingsBtn" type="button" title="تبديل المحرك">
-            <span class="status-pulse-dot"></span>
-            <span class="engine-status-label" id="engineStatusLabel">أوفلاين</span>
-          </button>
           <button class="icon-btn icon-only" id="topbarNewChatBtn" type="button" title="محادثة جديدة" aria-label="محادثة جديدة">
             <svg class="icon-svg" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
           </button>
@@ -322,13 +319,19 @@
 
       <div style="display:flex;flex-direction:column;gap:12px;">
         <div class="settings-card">
-          <h3>محرك الذكاء الاصطناعي</h3>
+          <h3>محرك الذكاء الاصطناعي (تفعيل سحابي تلقائي)</h3>
           <p style="margin:0;font-size:0.81rem;color:var(--text-secondary);">
-            النشط حالياً: <strong id="settingsEngineSummary">المحرك المدمج (أوفلاين)</strong>
+            الوضع النشط: <strong id="settingsEngineSummary">التوجيه السحابي التلقائي (11 نموذجاً)</strong>
           </p>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;background:var(--bg-glass-subtle);border:1px solid var(--glass-border);">
+            <span style="font-size:0.8rem;color:var(--text-primary);font-weight:600;">تفعيل الوضع الأوفلاين اليدوي (Force Offline)</span>
+            <label class="skill-switch" title="إجبار التطبيق على العمل أوفلاين فقط">
+              <input type="checkbox" id="forceOfflineToggle" />
+              <span class="skill-slider"></span>
+            </label>
+          </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn btn-primary btn-sm" id="openEngineFromSettingsBtn" type="button">إعداد المحرك وAPI</button>
-            <button class="btn btn-ghost btn-sm" id="quickOfflineSwitchBtn" type="button">تفعيل الأوفلاين</button>
+            <button class="btn btn-primary btn-sm" id="openEngineFromSettingsBtn" type="button">إعدادات النماذج ومفاتيح API</button>
           </div>
         </div>
 
@@ -397,10 +400,10 @@
 
   <div class="toast-container" id="toastContainer"></div>
 
-  <script src="native_bridge.js?v=9"></script>
-  <script src="storage_db.js?v=9"></script>
-  <script src="zip_builder.js?v=9"></script>
-  <script src="generators.js?v=9"></script>
-  <script src="app.js?v=9"></script>
+  <script src="native_bridge.js?v=10"></script>
+  <script src="storage_db.js?v=10"></script>
+  <script src="zip_builder.js?v=10"></script>
+  <script src="generators.js?v=10"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
