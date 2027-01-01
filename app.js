@@ -26,6 +26,7 @@
   const STORAGE_AI = 'sama_ai_provider_v2';
   const STORAGE_THEME = 'sama_ai_theme_v3';
   const STORAGE_FONT = 'sama_ai_fontsize_v1';
+  const CLOUD_PROXY_URL = 'https://sama-ai-aden.pages.dev/api/chat';
 
   const EXPLABS_MODELS = [
     'gemini-4-neon',
@@ -1515,8 +1516,7 @@
     if (!cfg || cfg.forceOffline || cfg.provider === 'builtin') return null;
     if (!navigator.onLine && cfg.provider !== 'ollama') return null;
 
-    const canUseProxy = (serverOnline || isDesktopElectron || window.location.protocol.startsWith('http')) &&
-      (cfg.provider === 'explabs' || cfg.provider === 'openrouter' || cfg.provider === 'groq');
+    const canUseProxy = (cfg.provider === 'explabs' || cfg.provider === 'openrouter' || cfg.provider === 'groq');
     if (PROVIDER_DEFAULTS[cfg.provider]?.needsKey && !cfg.apiKey && !canUseProxy) return null;
 
     const ctx = getActiveContext();
@@ -1557,10 +1557,14 @@
         return eData?.choices?.[0]?.message?.content || null;
       }
 
-      // On HTTP/HTTPS origins (Cloudflare Pages / localhost), hit /api/chat proxy first!
-      if ((serverOnline || (!cfg.apiKey && window.location.protocol.startsWith('http'))) &&
-          (cfg.provider === 'explabs' || cfg.provider === 'openrouter' || cfg.provider === 'groq')) {
-        const proxyRes = await fetchWithTimeout('/api/chat', {
+      // Use same-origin /api/chat when hosted on Cloudflare Pages or local server;
+      // otherwise (Android APK, iOS Capacitor, Electron, GitHub Pages) use secure HTTPS Cloudflare proxy!
+      if ((cfg.provider === 'explabs' || cfg.provider === 'openrouter' || cfg.provider === 'groq') &&
+          (serverOnline || !cfg.apiKey)) {
+        const proxyUrl = (serverOnline && window.location.hostname !== 'jalsydy214-sys.github.io')
+          ? '/api/chat'
+          : CLOUD_PROXY_URL;
+        const proxyRes = await fetchWithTimeout(proxyUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -2750,6 +2754,44 @@
         saveAiConfig();
         updateEngineStatusPill();
         toast(aiConfig.forceOffline ? 'تم تفعيل الوضع الأوفلاين اليدوي' : 'تم استئناف التوجيه السحابي التلقائي');
+      };
+    }
+
+    const testAllBtn = $('testAllModelsBtn');
+    if (testAllBtn) {
+      testAllBtn.onclick = async () => {
+        testRes.style.display = 'block';
+        testRes.style.background = 'var(--bg-glass-subtle)';
+        testRes.style.color = 'var(--text-primary)';
+        testRes.innerHTML = 'جاري فحص جميع النماذج الـ 11 بشكل مستقل عبر البوابة السحابية...';
+        const proxyUrl = (serverOnline && window.location.hostname !== 'jalsydy214-sys.github.io') ? '/api/chat' : CLOUD_PROXY_URL;
+        const results = await Promise.all(EXPLABS_MODELS.map(async (m) => {
+          const t0 = performance.now();
+          try {
+            const resp = await fetchWithTimeout(proxyUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                provider: 'explabs',
+                endpoint: PROVIDER_DEFAULTS.explabs.endpoint,
+                apiKey: keyInput.value.trim(),
+                model: m,
+                messages: [{ role: 'user', content: 'قل أهلاً في كلمتين فقط' }]
+              })
+            }, 15000);
+            const ms = Math.round(performance.now() - t0);
+            if (!resp.ok) return { model: m, ok: false, ms, snippet: `HTTP ${resp.status}` };
+            const data = await resp.json();
+            const txt = data?.choices?.[0]?.message?.content;
+            if (txt) return { model: m, ok: true, ms, snippet: txt.trim().slice(0, 34) };
+            return { model: m, ok: false, ms, snippet: data?.error || 'رد فارغ' };
+          } catch (err) {
+            return { model: m, ok: false, ms: Math.round(performance.now() - t0), snippet: String(err.message || 'خطأ').slice(0, 34) };
+          }
+        }));
+        const okCount = results.filter((x) => x.ok).length;
+        testRes.innerHTML = `<div style="font-weight:700;margin-bottom:6px;color:${okCount > 0 ? 'var(--accent-emerald)' : 'var(--accent-crimson)'};">النتيجة: ${okCount} من ${results.length} نموذج يعمل بنجاح</div>` +
+          results.map((r) => `<div style="font-size:0.75rem;display:flex;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px solid rgba(255,255,255,0.06);"><span dir="ltr">${r.ok ? '✔' : '✖'} ${r.model}</span><span style="color:${r.ok ? 'var(--accent-emerald)' : 'var(--accent-crimson)'};">${r.ok ? (r.ms + 'ms · ' + escapeHtml(r.snippet)) : escapeHtml(r.snippet)}</span></div>`).join('');
       };
     }
 
