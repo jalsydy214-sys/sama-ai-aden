@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body>
   <!-- Ambient Spatial Mascot Wallpaper + Aurora Canvas + 2% Tactile Noise -->
@@ -370,6 +370,18 @@
     </div>
   </div>
 
+  <!-- FULLSCREEN STUDIO PREVIEW MODAL (Play Games, Flip 8-Layout Slides, Inspect Vector SVG, Print Editorial PDF) -->
+  <div class="fullscreen-studio-modal" id="fullscreenPreviewModal" role="dialog" aria-modal="true" aria-labelledby="fsPreviewTitle">
+    <div class="fs-studio-bar">
+      <div class="fs-studio-title" id="fsPreviewTitle">معاينة ملء الشاشة</div>
+      <div class="fs-studio-actions" id="fsPreviewActions"></div>
+      <button class="icon-btn icon-only" id="closeFsPreviewBtn" type="button" title="إغلاق" aria-label="إغلاق">
+        <svg class="icon-svg" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    <div class="fs-studio-body" id="fsPreviewBody"></div>
+  </div>
+
   <!-- Drag & Drop Overlay -->
   <div class="drop-overlay" id="dropOverlay" aria-hidden="true">
     <div class="drop-overlay-card">
@@ -381,10 +393,10 @@
 
   <div class="toast-container" id="toastContainer"></div>
 
-  <script src="native_bridge.js?v=6"></script>
-  <script src="storage_db.js?v=6"></script>
-  <script src="zip_builder.js?v=6"></script>
-  <script src="generators.js?v=6"></script>
-  <script src="app.js?v=6"></script>
+  <script src="native_bridge.js?v=7"></script>
+  <script src="storage_db.js?v=7"></script>
+  <script src="zip_builder.js?v=7"></script>
+  <script src="generators.js?v=7"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

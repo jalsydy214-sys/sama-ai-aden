@@ -1,6 +1,10 @@
 /**
- * Zero-dependency OpenXML ZIP Archiver + Arabic RTL DOCX & Animated PPTX Builders
- * Works 100% offline in the browser with no Python/Node dependencies.
+ * سما AI — Studio-Grade OpenXML Engine (Zero External Dependencies)
+ * 1. Editorial Arabic RTL DOCX Builder (Official Sama Aden Header, Metadata Grid,
+ *    Zebra Tables with Soft Borders, Callout Boxes, Exam Circles, Page-Break Answer Key)
+ * 2. Pro 8-Layout Cinematic Arabic RTL PPTX Builder (Hero Cover, Asymmetric Split 40/60,
+ *    Bento 3-Column Cards, Visual Process Flow with Arrows, Smart Comparison,
+ *    Spotlight Big Fact, 2x2 Interactive Quiz Grid, Visual Recap — with click animations)
  */
 (function (global) {
   const encoder = new TextEncoder();
@@ -9,17 +13,13 @@
   const CRC_TABLE = new Uint32Array(256);
   for (let i = 0; i < 256; i++) {
     let c = i;
-    for (let k = 0; k < 8; k++) {
-      c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
-    }
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
     CRC_TABLE[i] = c >>> 0;
   }
 
   function crc32(bytes) {
     let crc = 0xffffffff;
-    for (let i = 0; i < bytes.length; i++) {
-      crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
-    }
+    for (let i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
     return (crc ^ 0xffffffff) >>> 0;
   }
 
@@ -30,6 +30,17 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&apos;');
+  }
+
+  function clipText(str, maxChars) {
+    const s = String(str ?? '').trim();
+    if (!maxChars || s.length <= maxChars) return s;
+    return s.slice(0, maxChars - 1).trim() + '…';
+  }
+
+  function cleanHex(hex, fallback = '163A5F') {
+    const h = String(hex || fallback).replace('#', '').trim();
+    return /^[0-9A-Fa-f]{6}$/.test(h) ? h.toUpperCase() : fallback;
   }
 
   function createZipBytes(entries) {
@@ -43,15 +54,14 @@
       const crc = crc32(dataBytes);
       const size = dataBytes.length;
 
-      // Local file header (30 bytes + name)
       const localHeader = new Uint8Array(30 + nameBytes.length);
       const lv = new DataView(localHeader.buffer);
       lv.setUint32(0, 0x04034b50, true);
-      lv.setUint16(4, 20, true);           // version needed
-      lv.setUint16(6, 0x0800, true);       // UTF-8 filename flag
-      lv.setUint16(8, 0, true);            // compression: store
-      lv.setUint16(10, 0, true);           // mod time
-      lv.setUint16(12, 0x5421, true);      // mod date
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0x0800, true);
+      lv.setUint16(8, 0, true);
+      lv.setUint16(10, 0, true);
+      lv.setUint16(12, 0x5421, true);
       lv.setUint32(14, crc, true);
       lv.setUint32(18, size, true);
       lv.setUint32(22, size, true);
@@ -61,14 +71,13 @@
 
       localParts.push(localHeader, dataBytes);
 
-      // Central directory header (46 bytes + name)
       const centralHeader = new Uint8Array(46 + nameBytes.length);
       const cv = new DataView(centralHeader.buffer);
       cv.setUint32(0, 0x02014b50, true);
-      cv.setUint16(4, 20, true);           // version made by
-      cv.setUint16(6, 20, true);           // version needed
-      cv.setUint16(8, 0x0800, true);       // UTF-8 flag
-      cv.setUint16(10, 0, true);           // store
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
       cv.setUint16(12, 0, true);
       cv.setUint16(14, 0x5421, true);
       cv.setUint32(16, crc, true);
@@ -120,26 +129,29 @@
     return btoa(binary);
   }
 
-  // ==================== ARABIC RTL DOCX BUILDER ====================
+  // ==================== 1. EDITORIAL ARABIC RTL DOCX BUILDER ====================
   function docxParagraph(text, opts = {}) {
-    const sizeHalfPt = (opts.sizePt || 12) * 2;
-    const color = (opts.color || '16242B').replace('#', '');
+    const sizeHalfPt = Math.round((opts.sizePt || 11.5) * 2);
+    const color = cleanHex(opts.color, '1E293B');
     const boldXml = opts.bold ? '<w:b/><w:bCs/>' : '';
     const align = opts.align || 'right';
-    const spaceBefore = opts.spaceBefore != null ? opts.spaceBefore : 80;
-    const spaceAfter = opts.spaceAfter != null ? opts.spaceAfter : 100;
-    const shading = opts.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${opts.fill.replace('#', '')}"/>` : '';
-    const borderBottom = opts.borderBottom
-      ? `<w:pBdr><w:bottom w:val="single" w:sz="12" w:space="4" w:color="${opts.borderBottom.replace('#', '')}"/></w:pBdr>`
-      : '';
+    const spaceBefore = opts.spaceBefore != null ? opts.spaceBefore : 70;
+    const spaceAfter = opts.spaceAfter != null ? opts.spaceAfter : 90;
+    const shading = opts.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${cleanHex(opts.fill)}"/>` : '';
+    const borders = [];
+    if (opts.borderBottom) borders.push(`<w:bottom w:val="single" w:sz="${opts.borderBottomSz || 12}" w:space="4" w:color="${cleanHex(opts.borderBottom)}"/>`);
+    if (opts.borderRight) borders.push(`<w:right w:val="single" w:sz="${opts.borderRightSz || 24}" w:space="10" w:color="${cleanHex(opts.borderRight)}"/>`);
+    const pBdr = borders.length ? `<w:pBdr>${borders.join('')}</w:pBdr>` : '';
+    const indent = opts.indent ? `<w:ind w:right="${opts.indent}" w:left="${opts.indent}"/>` : '';
 
     return `<w:p>
       <w:pPr>
         <w:bidi/>
         <w:jc w:val="${align}"/>
-        <w:spacing w:before="${spaceBefore}" w:after="${spaceAfter}" w:line="300" w:lineRule="auto"/>
+        <w:spacing w:before="${spaceBefore}" w:after="${spaceAfter}" w:line="310" w:lineRule="auto"/>
+        ${indent}
         ${shading}
-        ${borderBottom}
+        ${pBdr}
       </w:pPr>
       <w:r>
         <w:rPr>
@@ -156,7 +168,46 @@
     </w:p>`;
   }
 
-  function docxTable(headers, rows, headerFill = '0B63B8') {
+  function docxPageBreak() {
+    return `<w:p><w:r><w:br w:type="page"/></w:r></w:p>`;
+  }
+
+  function docxCallout(title, bodyLines, accentHex = 'B88A2E', fillHex = 'FDF8EE') {
+    const inner = [
+      docxParagraph(title, { bold: true, sizePt: 12, color: accentHex, spaceBefore: 30, spaceAfter: 40 })
+    ];
+    const lines = Array.isArray(bodyLines) ? bodyLines : [bodyLines];
+    lines.filter(Boolean).forEach((ln) => {
+      inner.push(docxParagraph(ln, { sizePt: 10.8, color: '1E293B', spaceBefore: 20, spaceAfter: 40 }));
+    });
+    return `<w:tbl>
+      <w:tblPr>
+        <w:bidiVisual/>
+        <w:tblW w:w="9600" w:type="dxa"/>
+        <w:jc w:val="center"/>
+        <w:tblBorders>
+          <w:top w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/>
+          <w:bottom w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/>
+          <w:left w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/>
+          <w:right w:val="single" w:sz="28" w:space="0" w:color="${cleanHex(accentHex)}"/>
+        </w:tblBorders>
+      </w:tblPr>
+      <w:tblGrid><w:gridCol w:w="9600"/></w:tblGrid>
+      <w:tr>
+        <w:tc>
+          <w:tcPr>
+            <w:tcW w:w="9600" w:type="dxa"/>
+            <w:shd w:val="clear" w:color="auto" w:fill="${cleanHex(fillHex)}"/>
+            <w:tcMar><w:top w:w="130" w:type="dxa"/><w:bottom w:w="130" w:type="dxa"/><w:left w:w="180" w:type="dxa"/><w:right w:w="200" w:type="dxa"/></w:tcMar>
+          </w:tcPr>
+          ${inner.join('')}
+        </w:tc>
+      </w:tr>
+    </w:tbl>
+    ${docxParagraph('', { sizePt: 4, spaceBefore: 20, spaceAfter: 40 })}`;
+  }
+
+  function docxTable(headers, rows, headerFill = '163A5F') {
     const colCount = headers.length;
     const colWidth = Math.floor(9600 / colCount);
     const gridXml = headers.map(() => `<w:gridCol w:w="${colWidth}"/>`).join('');
@@ -165,22 +216,22 @@
       <w:tc>
         <w:tcPr>
           <w:tcW w:w="${colWidth}" w:type="dxa"/>
-          <w:shd w:val="clear" w:color="auto" w:fill="${headerFill}"/>
-          <w:tcMar><w:top w:w="100" w:type="dxa"/><w:bottom w:w="100" w:type="dxa"/><w:left w:w="120" w:type="dxa"/><w:right w:w="120" w:type="dxa"/></w:tcMar>
+          <w:shd w:val="clear" w:color="auto" w:fill="${cleanHex(headerFill)}"/>
+          <w:tcMar><w:top w:w="130" w:type="dxa"/><w:bottom w:w="130" w:type="dxa"/><w:left w:w="150" w:type="dxa"/><w:right w:w="150" w:type="dxa"/></w:tcMar>
         </w:tcPr>
         ${docxParagraph(h, { bold: true, color: 'FFFFFF', sizePt: 11, spaceBefore: 20, spaceAfter: 20 })}
       </w:tc>`).join('');
 
     const bodyRows = rows.map((row, idx) => {
-      const fill = idx % 2 === 1 ? 'F4F8FA' : 'FFFFFF';
-      const cells = row.map((cell) => `
+      const fill = idx % 2 === 1 ? 'F8FAFC' : 'FFFFFF';
+      const cells = row.map((cell, ci) => `
         <w:tc>
           <w:tcPr>
             <w:tcW w:w="${colWidth}" w:type="dxa"/>
             <w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>
-            <w:tcMar><w:top w:w="90" w:type="dxa"/><w:bottom w:w="90" w:type="dxa"/><w:left w:w="120" w:type="dxa"/><w:right w:w="120" w:type="dxa"/></w:tcMar>
+            <w:tcMar><w:top w:w="115" w:type="dxa"/><w:bottom w:w="115" w:type="dxa"/><w:left w:w="150" w:type="dxa"/><w:right w:w="150" w:type="dxa"/></w:tcMar>
           </w:tcPr>
-          ${docxParagraph(cell, { sizePt: 10.5, spaceBefore: 20, spaceAfter: 20 })}
+          ${docxParagraph(cell, { bold: ci === 0, color: ci === 0 ? '163A5F' : '1E293B', sizePt: 10.5, spaceBefore: 20, spaceAfter: 20 })}
         </w:tc>`).join('');
       return `<w:tr>${cells}</w:tr>`;
     }).join('');
@@ -191,12 +242,12 @@
         <w:tblW w:w="9600" w:type="dxa"/>
         <w:jc w:val="center"/>
         <w:tblBorders>
-          <w:top w:val="single" w:sz="6" w:space="0" w:color="C5D6DD"/>
-          <w:bottom w:val="single" w:sz="6" w:space="0" w:color="C5D6DD"/>
-          <w:left w:val="single" w:sz="6" w:space="0" w:color="C5D6DD"/>
-          <w:right w:val="single" w:sz="6" w:space="0" w:color="C5D6DD"/>
-          <w:insideH w:val="single" w:sz="4" w:space="0" w:color="D7E2E7"/>
-          <w:insideV w:val="single" w:sz="4" w:space="0" w:color="D7E2E7"/>
+          <w:top w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/>
+          <w:bottom w:val="single" w:sz="8" w:space="0" w:color="94A3B8"/>
+          <w:left w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>
+          <w:right w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>
+          <w:insideH w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/>
+          <w:insideV w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/>
         </w:tblBorders>
       </w:tblPr>
       <w:tblGrid>${gridXml}</w:tblGrid>
@@ -205,36 +256,87 @@
     </w:tbl>`;
   }
 
+  function docxOfficialBanner(docSpec) {
+    const primary = cleanHex(docSpec.primaryColor, '163A5F');
+    const accent = cleanHex(docSpec.accentColor, 'B88A2E');
+    return `<w:tbl>
+      <w:tblPr>
+        <w:bidiVisual/>
+        <w:tblW w:w="9600" w:type="dxa"/>
+        <w:jc w:val="center"/>
+        <w:tblBorders>
+          <w:top w:val="none"/><w:left w:val="none"/><w:right w:val="none"/>
+          <w:bottom w:val="single" w:sz="24" w:space="0" w:color="${accent}"/>
+        </w:tblBorders>
+      </w:tblPr>
+      <w:tblGrid><w:gridCol w:w="9600"/></w:tblGrid>
+      <w:tr>
+        <w:tc>
+          <w:tcPr>
+            <w:tcW w:w="9600" w:type="dxa"/>
+            <w:shd w:val="clear" w:color="auto" w:fill="${primary}"/>
+            <w:tcMar><w:top w:w="180" w:type="dxa"/><w:bottom w:w="160" w:type="dxa"/><w:left w:w="220" w:type="dxa"/><w:right w:w="220" w:type="dxa"/></w:tcMar>
+          </w:tcPr>
+          ${docxParagraph('مدارس سماء عدن الأهلية النموذجية · المنهج اليمني المعتمد (عدن)', { bold: true, sizePt: 10, color: 'F5D07E', align: 'center', spaceBefore: 0, spaceAfter: 40 })}
+          ${docxParagraph(docSpec.title || 'مستند تعليمي', { bold: true, sizePt: 17, color: 'FFFFFF', align: 'center', spaceBefore: 20, spaceAfter: 40 })}
+          ${docSpec.subtitle ? docxParagraph(docSpec.subtitle, { sizePt: 10.5, color: 'E2E8F0', align: 'center', spaceBefore: 0, spaceAfter: 10 }) : ''}
+        </w:tc>
+      </w:tr>
+    </w:tbl>
+    ${docxParagraph('', { sizePt: 4, spaceBefore: 30, spaceAfter: 60 })}`;
+  }
+
   function buildDocxBytes(docSpec) {
     const blocks = [];
-    blocks.push(docxParagraph(docSpec.title || 'مستند تعليمي', {
-      bold: true, sizePt: 18, color: 'FFFFFF', fill: '0B63B8', align: 'center', spaceBefore: 60, spaceAfter: 60
-    }));
-    if (docSpec.subtitle) {
-      blocks.push(docxParagraph(docSpec.subtitle, {
-        bold: true, sizePt: 11, color: '0B63B8', fill: 'E8F5FE', align: 'center', spaceBefore: 0, spaceAfter: 140
-      }));
+    const primary = cleanHex(docSpec.primaryColor, '163A5F');
+    const accent = cleanHex(docSpec.accentColor, 'B88A2E');
+
+    blocks.push(docxOfficialBanner(docSpec));
+
+    if (docSpec.metaPairs && docSpec.metaPairs.length) {
+      const headers = docSpec.metaPairs.map((p) => p[0]);
+      const vals = [docSpec.metaPairs.map((p) => p[1])];
+      blocks.push(docxTable(headers, vals, '334155'));
+      blocks.push(docxParagraph('', { sizePt: 4, spaceBefore: 30, spaceAfter: 50 }));
     }
 
     for (const sec of (docSpec.sections || [])) {
+      if (sec.pageBreak) blocks.push(docxPageBreak());
       if (sec.heading) {
         blocks.push(docxParagraph(sec.heading, {
-          bold: true, sizePt: 14, color: '0B63B8', borderBottom: 'F7941D', spaceBefore: 200, spaceAfter: 100
+          bold: true, sizePt: 13.5, color: primary, borderBottom: accent, borderBottomSz: 10, spaceBefore: 180, spaceAfter: 100
         }));
       }
+      if (sec.callout) {
+        blocks.push(docxCallout(sec.callout.title, sec.callout.lines, sec.callout.accent || accent, sec.callout.fill || 'FDF8EE'));
+      }
       if (sec.paragraphs) {
-        for (const p of sec.paragraphs) {
-          blocks.push(docxParagraph(p, { sizePt: 11.5 }));
-        }
+        for (const p of sec.paragraphs) blocks.push(docxParagraph(p, { sizePt: 11 }));
       }
       if (sec.bullets) {
-        for (const b of sec.bullets) {
-          blocks.push(docxParagraph(`• ${b}`, { sizePt: 11.5, spaceBefore: 40, spaceAfter: 60 }));
-        }
+        for (const b of sec.bullets) blocks.push(docxParagraph(`◆  ${b}`, { sizePt: 11, spaceBefore: 35, spaceAfter: 55, indent: 140 }));
+      }
+      if (sec.examQuestions) {
+        sec.examQuestions.forEach((q, idx) => {
+          blocks.push(docxParagraph(`السؤال (${idx + 1}) [${q.bloom} — ${q.pts} درجات]:  ${q.q}`, {
+            bold: true, sizePt: 11.2, color: '0F172A', spaceBefore: 110, spaceAfter: 45
+          }));
+          if (q.options && q.options.length) {
+            const optText = q.options.map((o, oi) => `◯  (${['أ', 'ب', 'ج', 'د'][oi] || oi + 1}) ${o}`).join('      ');
+            blocks.push(docxParagraph(optText, { sizePt: 10.6, color: '334155', indent: 200, spaceBefore: 20, spaceAfter: 70 }));
+          }
+          if (q.openLines) {
+            for (let l = 0; l < q.openLines; l++) {
+              blocks.push(docxParagraph('..............................................................................................................', {
+                sizePt: 10, color: '94A3B8', indent: 200, spaceBefore: 35, spaceAfter: 45
+              }));
+            }
+          }
+        });
       }
       if (sec.table) {
-        blocks.push(docxTable(sec.table.headers, sec.table.rows, sec.table.headerFill || '0F4C5C'));
-        blocks.push(docxParagraph('', { sizePt: 6, spaceBefore: 40, spaceAfter: 40 }));
+        blocks.push(docxTable(sec.table.headers, sec.table.rows, sec.table.headerFill || primary));
+        blocks.push(docxParagraph('', { sizePt: 5, spaceBefore: 30, spaceAfter: 40 }));
       }
     }
 
@@ -244,7 +346,7 @@
     ${blocks.join('\n')}
     <w:sectPr>
       <w:pgSz w:w="11906" w:h="16838"/>
-      <w:pgMar w:top="1000" w:right="1000" w:bottom="1000" w:left="1000" w:header="500" w:footer="500" w:gutter="0"/>
+      <w:pgMar w:top="850" w:right="900" w:bottom="850" w:left="900" w:header="450" w:footer="450" w:gutter="0"/>
       <w:bidi/>
     </w:sectPr>
   </w:body>
@@ -256,15 +358,11 @@
     <w:rPrDefault>
       <w:rPr>
         <w:rFonts w:ascii="Cairo" w:hAnsi="Cairo" w:cs="Cairo"/>
-        <w:sz w:val="24"/>
-        <w:szCs w:val="24"/>
-        <w:rtl/>
-        <w:lang w:val="en-US" w:bidi="ar-YE"/>
+        <w:sz w:val="22"/><w:szCs w:val="22"/>
+        <w:rtl/><w:lang w:val="en-US" w:bidi="ar-YE"/>
       </w:rPr>
     </w:rPrDefault>
-    <w:pPrDefault>
-      <w:pPr><w:bidi/><w:jc w:val="right"/></w:pPr>
-    </w:pPrDefault>
+    <w:pPrDefault><w:pPr><w:bidi/><w:jc w:val="right"/></w:pPr></w:pPrDefault>
   </w:docDefaults>
 </w:styles>`;
 
@@ -295,38 +393,46 @@
     ]);
   }
 
-  // ==================== ARABIC RTL ANIMATED PPTX BUILDER ====================
-  // 1 inch = 914400 EMU; 16:9 widescreen = 13.333in x 7.5in = 12192000 x 6858000 EMU
+  // ==================== 2. PRO 8-LAYOUT CINEMATIC ARABIC RTL PPTX BUILDER ====================
+  // 1 inch = 914400 EMU; 16:9 widescreen = 13.333in x 7.5in
   function inches(val) { return Math.round(val * 914400); }
 
-  function pptxShape({ id, name, x, y, w, h, text, fontSizePt = 22, bold = false, color = '16242B', fill = null, border = null, align = 'r', prst = 'roundRect' }) {
-    const fillXml = fill
-      ? `<a:solidFill><a:srgbClr val="${fill.replace('#', '')}"/></a:solidFill>`
-      : '<a:noFill/>';
+  function pptxShape({ id, name, x, y, w, h, text = '', fontSizePt = 20, bold = false, color = '0F172A', fill = null, border = null, borderPt = 1, align = 'r', anchor = 'ctr', prst = 'roundRect', paragraphs = null }) {
+    const fillXml = fill ? `<a:solidFill><a:srgbClr val="${cleanHex(fill)}"/></a:solidFill>` : '<a:noFill/>';
     const lnXml = border
-      ? `<a:ln w="19050"><a:solidFill><a:srgbClr val="${border.replace('#', '')}"/></a:solidFill></a:ln>`
+      ? `<a:ln w="${Math.round(borderPt * 12700)}"><a:solidFill><a:srgbClr val="${cleanHex(border)}"/></a:solidFill></a:ln>`
       : '<a:ln><a:noFill/></a:ln>';
 
-    const lines = String(text || '').split('\n');
-    const parasXml = lines.map((line) => `
-      <a:p>
-        <a:pPr algn="${align}" rtl="1"/>
-        <a:r>
-          <a:rPr lang="ar-YE" sz="${Math.round(fontSizePt * 100)}" b="${bold ? '1' : '0'}" dirty="0">
-            <a:solidFill><a:srgbClr val="${color.replace('#', '')}"/></a:solidFill>
-            <a:latin typeface="Cairo"/>
-            <a:cs typeface="Cairo"/>
-          </a:rPr>
-          <a:t>${escapeXml(line)}</a:t>
-        </a:r>
-      </a:p>`).join('');
+    let parasXml = '';
+    if (Array.isArray(paragraphs) && paragraphs.length) {
+      parasXml = paragraphs.map((p) => `
+        <a:p>
+          <a:pPr algn="${p.align || align}" rtl="1" spcAft="80"/>
+          <a:r>
+            <a:rPr lang="ar-YE" sz="${Math.round((p.sizePt || fontSizePt) * 100)}" b="${p.bold ? '1' : '0'}" dirty="0">
+              <a:solidFill><a:srgbClr val="${cleanHex(p.color || color)}"/></a:solidFill>
+              <a:latin typeface="Cairo"/><a:cs typeface="Cairo"/>
+            </a:rPr>
+            <a:t>${escapeXml(p.text || '')}</a:t>
+          </a:r>
+        </a:p>`).join('');
+    } else {
+      const lines = String(text || '').split('\n');
+      parasXml = lines.map((line) => `
+        <a:p>
+          <a:pPr algn="${align}" rtl="1"/>
+          <a:r>
+            <a:rPr lang="ar-YE" sz="${Math.round(fontSizePt * 100)}" b="${bold ? '1' : '0'}" dirty="0">
+              <a:solidFill><a:srgbClr val="${cleanHex(color)}"/></a:solidFill>
+              <a:latin typeface="Cairo"/><a:cs typeface="Cairo"/>
+            </a:rPr>
+            <a:t>${escapeXml(line)}</a:t>
+          </a:r>
+        </a:p>`).join('');
+    }
 
     return `<p:sp>
-      <p:nvSpPr>
-        <p:cNvPr id="${id}" name="${escapeXml(name || ('Shape ' + id))}"/>
-        <p:cNvSpPr/>
-        <p:nvPr/>
-      </p:nvSpPr>
+      <p:nvSpPr><p:cNvPr id="${id}" name="${escapeXml(name || ('Shape ' + id))}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
       <p:spPr>
         <a:xfrm><a:off x="${inches(x)}" y="${inches(y)}"/><a:ext cx="${inches(w)}" cy="${inches(h)}"/></a:xfrm>
         <a:prstGeom prst="${prst}"><a:avLst/></a:prstGeom>
@@ -334,14 +440,14 @@
         ${lnXml}
       </p:spPr>
       <p:txBody>
-        <a:bodyPr wrap="square" rtlCol="1" lIns="160000" tIns="110000" rIns="160000" bIns="110000" anchor="ctr"/>
+        <a:bodyPr wrap="square" rtlCol="1" lIns="140000" tIns="100000" rIns="140000" bIns="100000" anchor="${anchor}"/>
         <a:lstStyle/>
         ${parasXml}
       </p:txBody>
     </p:sp>`;
   }
 
-  function pptxTimingXml(shapeIds, durationMs = 450) {
+  function pptxTimingXml(shapeIds, durationMs = 420) {
     if (!shapeIds || !shapeIds.length) return '';
     let nodeId = 3;
     const parNodes = shapeIds.map((spid) => {
@@ -404,126 +510,293 @@
     </p:timing>`;
   }
 
-  function buildSlideXml(slide, slideIndex, totalSlides, palette) {
-    const isCover = slide.layout === 'cover';
-    const bgHex = (isCover ? palette.primary : palette.bg).replace('#', '');
+  function addStandardSlideHeader(shapes, nextIdRef, slide, slideIndex, totalSlides, pal) {
+    // Clean minimal editorial header (leaves >= 30% breathing space on slide!)
+    shapes.push(pptxShape({
+      id: nextIdRef.v++, name: 'TopAccentStrip', x: 0, y: 0, w: 13.333, h: 0.12,
+      fill: pal.accent, prst: 'rect'
+    }));
+    // Right-side title (RTL)
+    shapes.push(pptxShape({
+      id: nextIdRef.v++, name: 'HeaderTitle', x: 2.3, y: 0.32, w: 10.4, h: 0.82,
+      text: clipText(slide.title, 65), fontSizePt: 27, bold: true, color: pal.primary, align: 'r'
+    }));
+    // Subtle hairline divider under header
+    shapes.push(pptxShape({
+      id: nextIdRef.v++, name: 'HeaderRule', x: 0.65, y: 1.22, w: 12.03, h: 0.025,
+      fill: 'CBD5E1', prst: 'rect'
+    }));
+    // Left-side pill slide counter
+    shapes.push(pptxShape({
+      id: nextIdRef.v++, name: 'SlideCounter', x: 0.65, y: 0.44, w: 1.25, h: 0.5,
+      text: `${slideIndex + 1} / ${totalSlides}`, fontSizePt: 14, bold: true,
+      color: 'FFFFFF', fill: pal.primary, align: 'ctr'
+    }));
+    // Subtle footer
+    shapes.push(pptxShape({
+      id: nextIdRef.v++, name: 'SlideFooter', x: 0.65, y: 6.92, w: 12.03, h: 0.38,
+      text: clipText(slide.footer || 'مدارس سماء عدن الأهلية النموذجية · المنهج اليمني', 80),
+      fontSizePt: 12, color: '64748B', align: 'r'
+    }));
+  }
+
+  function buildSlideXml(slide, slideIndex, totalSlides, pal) {
+    const layout = slide.layout || 'bento-cards';
+    const isDarkHero = layout === 'hero-cover' || layout === 'spotlight';
+    const bgHex = cleanHex(isDarkHero ? pal.primary : pal.bg, 'F8FAFC');
     const shapes = [];
     const animIds = [];
-    let nextId = 2;
+    const nextId = { v: 2 };
 
-    if (isCover) {
-      // Gold accent top bar
+    if (layout === 'hero-cover') {
+      // Layered geometric background panels
+      shapes.push(pptxShape({ id: nextId.v++, name: 'GeoBack1', x: 0, y: 0, w: 4.3, h: 7.5, fill: pal.secondary, prst: 'rect' }));
+      shapes.push(pptxShape({ id: nextId.v++, name: 'GeoAccentBar', x: 4.25, y: 0, w: 0.14, h: 7.5, fill: pal.accent, prst: 'rect' }));
+      shapes.push(pptxShape({ id: nextId.v++, name: 'GeoOrb', x: 0.75, y: 2.1, w: 2.8, h: 2.8, fill: pal.primary, border: pal.accent, borderPt: 2.5, prst: 'ellipse', text: clipText(slide.emblemText || 'سما AI', 16), fontSizePt: 26, bold: true, color: 'FFFFFF', align: 'ctr' }));
+      // Subject / Grade pill
       shapes.push(pptxShape({
-        id: nextId++, name: 'AccentBar', x: 0.7, y: 0.65, w: 11.93, h: 0.14,
-        text: '', fill: palette.accent, prst: 'rect'
+        id: nextId.v++, name: 'HeroBadge', x: 6.6, y: 1.25, w: 5.9, h: 0.58,
+        text: clipText(slide.tag || 'مدارس سماء عدن · المنهج اليمني', 48), fontSizePt: 16, bold: true,
+        color: '0F172A', fill: pal.accent, align: 'ctr'
       }));
-      // Tagline badge
+      // Prominent Arabic Title
+      const titleId = nextId.v++;
       shapes.push(pptxShape({
-        id: nextId++, name: 'Badge', x: 3.2, y: 1.25, w: 6.9, h: 0.65,
-        text: slide.tag || 'المنهج اليمني المعتمد — عدن', fontSizePt: 20, bold: true,
-        color: '132830', fill: palette.accent, align: 'ctr'
-      }));
-      // Main title
-      const titleId = nextId++;
-      shapes.push(pptxShape({
-        id: titleId, name: 'CoverTitle', x: 0.8, y: 2.35, w: 11.73, h: 1.65,
-        text: slide.title, fontSizePt: 40, bold: true, color: 'FFFFFF', align: 'ctr'
+        id: titleId, name: 'HeroTitle', x: 4.9, y: 2.25, w: 7.6, h: 1.9,
+        text: clipText(slide.title, 65), fontSizePt: 38, bold: true, color: 'FFFFFF', align: 'r'
       }));
       // Subtitle
-      const subId = nextId++;
+      const subId = nextId.v++;
       shapes.push(pptxShape({
-        id: subId, name: 'CoverSubtitle', x: 1.2, y: 4.3, w: 10.9, h: 1.3,
-        text: slide.subtitle || '', fontSizePt: 24, bold: false, color: 'E3F2F5', align: 'ctr'
+        id: subId, name: 'HeroSub', x: 4.9, y: 4.35, w: 7.6, h: 1.2,
+        text: clipText(slide.subtitle || '', 130), fontSizePt: 19, color: 'E2E8F0', align: 'r'
       }));
       animIds.push(subId);
-      // Footer
+      // School footer
       shapes.push(pptxShape({
-        id: nextId++, name: 'Footer', x: 0.8, y: 6.45, w: 11.73, h: 0.55,
-        text: slide.footer || '', fontSizePt: 18, color: 'F6D58E', align: 'ctr'
+        id: nextId.v++, name: 'HeroFooter', x: 4.9, y: 6.35, w: 7.6, h: 0.55,
+        text: clipText(slide.footer || 'مدارس سماء عدن الأهلية النموذجية', 60),
+        fontSizePt: 15, bold: true, color: pal.accent, align: 'r'
       }));
-    } else {
-      // Header bar
+    } else if (layout === 'asymmetric-split') {
+      addStandardSlideHeader(shapes, nextId, slide, slideIndex, totalSlides, pal);
+      // Right 40% visual focal block (RTL)
       shapes.push(pptxShape({
-        id: nextId++, name: 'HeaderBar', x: 0, y: 0, w: 13.333, h: 1.35,
-        text: '', fill: palette.primary, prst: 'rect'
+        id: nextId.v++, name: 'SplitFocal', x: 8.2, y: 1.65, w: 4.48, h: 4.85,
+        fill: pal.primary, border: pal.accent, borderPt: 2,
+        paragraphs: [
+          { text: clipText(slide.focalTag || 'محور الدرس', 24), sizePt: 15, bold: true, color: pal.accent, align: 'r' },
+          { text: clipText(slide.focalTitle || slide.title, 52), sizePt: 24, bold: true, color: 'FFFFFF', align: 'r' },
+          { text: clipText(slide.focalBody || '', 135), sizePt: 16, bold: false, color: 'E2E8F0', align: 'r' }
+        ]
       }));
-      shapes.push(pptxShape({
-        id: nextId++, name: 'HeaderTitle', x: 0.6, y: 0.2, w: 10.8, h: 0.95,
-        text: slide.title, fontSizePt: 32, bold: true, color: 'FFFFFF', align: 'r'
-      }));
-      shapes.push(pptxShape({
-        id: nextId++, name: 'SlideBadge', x: 0.5, y: 0.35, w: 1.5, h: 0.6,
-        text: `${slideIndex + 1} / ${totalSlides}`, fontSizePt: 18, bold: true,
-        color: '132830', fill: palette.accent, align: 'ctr'
-      }));
-
-      const items = slide.items || [];
-      if (slide.layout === 'cards' && items.length >= 2) {
-        const count = Math.min(items.length, 3);
-        const gap = 0.35;
-        const totalW = 12.1;
-        const cardW = (totalW - gap * (count - 1)) / count;
-        for (let i = 0; i < count; i++) {
-          const cid = nextId++;
-          // RTL order: right to left
-          const cardX = 0.62 + (count - 1 - i) * (cardW + gap);
-          shapes.push(pptxShape({
-            id: cid, name: `Card${i + 1}`, x: cardX, y: 1.9, w: cardW, h: 4.5,
-            text: items[i], fontSizePt: 22, bold: false, color: '16242B',
-            fill: i === 0 ? 'EEF8F2' : (i === 1 ? 'EEF5FB' : 'FDF5E6'),
-            border: palette.primaryLight, align: 'r'
-          }));
-          animIds.push(cid);
-        }
-      } else if (slide.layout === 'qa') {
-        const qId = nextId++;
+      // Left 60% structured cards
+      const cards = (slide.cards || []).slice(0, 3);
+      cards.forEach((c, idx) => {
+        const cy = 1.65 + idx * 1.68;
+        const cid = nextId.v++;
         shapes.push(pptxShape({
-          id: qId, name: 'QuestionBox', x: 0.8, y: 1.85, w: 11.73, h: 1.85,
-          text: `❓ ${items[0] || ''}`, fontSizePt: 26, bold: true, color: '0F4C5C',
-          fill: 'E3F2F5', border: palette.primary, align: 'r'
+          id: cid, name: `SplitCard${idx + 1}`, x: 0.65, y: cy, w: 7.2, h: 1.44,
+          fill: 'FFFFFF', border: 'CBD5E1', borderPt: 1,
+          paragraphs: [
+            { text: clipText(c.title || '', 48), sizePt: 18, bold: true, color: pal.primary, align: 'r' },
+            { text: clipText(c.body || '', 115), sizePt: 15, bold: false, color: '334155', align: 'r' }
+          ]
         }));
-        animIds.push(qId);
+        shapes.push(pptxShape({
+          id: nextId.v++, name: `SplitAccent${idx + 1}`, x: 7.73, y: cy + 0.14, w: 0.12, h: 1.16,
+          fill: idx % 2 === 0 ? pal.secondary : pal.accent, prst: 'rect'
+        }));
+        animIds.push(cid);
+      });
+    } else if (layout === 'bento-cards') {
+      addStandardSlideHeader(shapes, nextId, slide, slideIndex, totalSlides, pal);
+      const cards = (slide.cards || []).slice(0, 3);
+      const count = Math.max(1, cards.length);
+      const gap = 0.42;
+      const totalW = 12.03;
+      const cardW = (totalW - gap * (count - 1)) / count;
+      const topColors = [pal.primary, pal.secondary, pal.accent];
 
-        if (items[1]) {
-          const hintId = nextId++;
-          shapes.push(pptxShape({
-            id: hintId, name: 'HintBox', x: 0.8, y: 3.95, w: 11.73, h: 1.0,
-            text: `💡 ${items[1]}`, fontSizePt: 21, bold: false, color: '7A4D09',
-            fill: 'FDF3E1', border: palette.accent, align: 'r'
-          }));
-          animIds.push(hintId);
-        }
+      cards.forEach((c, i) => {
+        const cx = 0.65 + (count - 1 - i) * (cardW + gap); // RTL right-to-left
+        const cid = nextId.v++;
+        shapes.push(pptxShape({
+          id: cid, name: `BentoCard${i + 1}`, x: cx, y: 1.85, w: cardW, h: 4.55,
+          fill: 'FFFFFF', border: 'CBD5E1', borderPt: 1, anchor: 't',
+          paragraphs: [
+            { text: '', sizePt: 12 },
+            { text: clipText(c.title || '', 38), sizePt: 20, bold: true, color: pal.primary, align: 'r' },
+            { text: clipText(c.body || '', 130), sizePt: 16, bold: false, color: '334155', align: 'r' }
+          ]
+        }));
+        // Top accent bar
+        shapes.push(pptxShape({
+          id: nextId.v++, name: `BentoTop${i + 1}`, x: cx + 0.08, y: 1.85, w: cardW - 0.16, h: 0.13,
+          fill: topColors[i % 3], prst: 'rect'
+        }));
+        // Circular step number badge
+        shapes.push(pptxShape({
+          id: nextId.v++, name: `BentoNum${i + 1}`, x: cx + cardW - 0.85, y: 1.56, w: 0.62, h: 0.62,
+          fill: topColors[i % 3], prst: 'ellipse', text: `0${i + 1}`, fontSizePt: 15, bold: true, color: 'FFFFFF', align: 'ctr'
+        }));
+        animIds.push(cid);
+      });
+    } else if (layout === 'process-flow') {
+      addStandardSlideHeader(shapes, nextId, slide, slideIndex, totalSlides, pal);
+      const steps = (slide.steps || []).slice(0, 4);
+      const count = Math.max(2, steps.length);
+      const arrowW = 0.45;
+      const totalW = 12.03;
+      const nodeW = (totalW - arrowW * (count - 1) - 0.16 * (count - 1)) / count;
 
-        if (items[2]) {
-          const ansId = nextId++;
+      steps.forEach((st, i) => {
+        const nx = 0.65 + (count - 1 - i) * (nodeW + arrowW + 0.16); // RTL right -> left
+        const nid = nextId.v++;
+        shapes.push(pptxShape({
+          id: nid, name: `FlowNode${i + 1}`, x: nx, y: 2.35, w: nodeW, h: 3.65,
+          fill: 'FFFFFF', border: i === 0 ? pal.accent : pal.secondary, borderPt: 1.8, anchor: 't',
+          paragraphs: [
+            { text: clipText(st.title || '', 30), sizePt: 18, bold: true, color: pal.primary, align: 'ctr' },
+            { text: clipText(st.body || '', 95), sizePt: 14.5, bold: false, color: '334155', align: 'ctr' }
+          ]
+        }));
+        shapes.push(pptxShape({
+          id: nextId.v++, name: `FlowCircle${i + 1}`, x: nx + (nodeW - 0.72) / 2, y: 1.92, w: 0.72, h: 0.72,
+          fill: i % 2 === 0 ? pal.primary : pal.secondary, prst: 'ellipse',
+          text: String(i + 1), fontSizePt: 18, bold: true, color: 'FFFFFF', align: 'ctr'
+        }));
+        animIds.push(nid);
+        if (i < count - 1) {
           shapes.push(pptxShape({
-            id: ansId, name: 'AnswerBox', x: 0.8, y: 5.2, w: 11.73, h: 1.35,
-            text: `✅ ${items[2]}`, fontSizePt: 23, bold: true, color: 'FFFFFF',
-            fill: '1B8A5A', align: 'r'
+            id: nextId.v++, name: `FlowArrow${i + 1}`, x: nx - arrowW - 0.08, y: 3.9, w: arrowW, h: 0.42,
+            fill: pal.accent, prst: 'leftArrow'
           }));
-          animIds.push(ansId);
         }
-      } else {
-        const count = Math.min(items.length, 4);
-        const startY = 1.75;
-        const rowH = count <= 3 ? 1.45 : 1.15;
-        for (let i = 0; i < count; i++) {
-          const bid = nextId++;
-          shapes.push(pptxShape({
-            id: bid, name: `Bullet${i + 1}`, x: 0.75, y: startY + i * (rowH + 0.16), w: 11.83, h: rowH,
-            text: items[i], fontSizePt: count <= 3 ? 23 : 20, bold: false, color: '16242B',
-            fill: i % 2 === 0 ? 'FFFFFF' : 'EDF5F7', border: 'C6D8DF', align: 'r'
-          }));
-          animIds.push(bid);
-        }
-      }
+      });
+    } else if (layout === 'comparison') {
+      addStandardSlideHeader(shapes, nextId, slide, slideIndex, totalSlides, pal);
+      const leftCol = slide.leftCol || { title: 'المقارنة (ب)', points: [] };
+      const rightCol = slide.rightCol || { title: 'المقارنة (أ)', points: [] };
 
-      // Footer strip
+      // Right Column (RTL first)
       shapes.push(pptxShape({
-        id: nextId++, name: 'SlideFooter', x: 0.6, y: 6.85, w: 12.13, h: 0.45,
-        text: slide.footer || 'مساعد المعلم الذكي — المنهج اليمني (عدن)',
-        fontSizePt: 14, color: '526570', align: 'r'
+        id: nextId.v++, name: 'CmpRightHead', x: 7.0, y: 1.65, w: 5.68, h: 0.74,
+        fill: pal.primary, text: clipText(rightCol.title, 42), fontSizePt: 20, bold: true, color: 'FFFFFF', align: 'ctr'
       }));
+      const rBodyId = nextId.v++;
+      shapes.push(pptxShape({
+        id: rBodyId, name: 'CmpRightBody', x: 7.0, y: 2.52, w: 5.68, h: 3.95,
+        fill: 'FFFFFF', border: pal.primary, borderPt: 1.2, anchor: 't',
+        paragraphs: (rightCol.points || []).slice(0, 4).map((p) => ({ text: `• ${clipText(p, 78)}`, sizePt: 16, color: '1E293B', align: 'r' }))
+      }));
+      animIds.push(rBodyId);
+
+      // Left Column (RTL second)
+      shapes.push(pptxShape({
+        id: nextId.v++, name: 'CmpLeftHead', x: 0.65, y: 1.65, w: 5.68, h: 0.74,
+        fill: pal.secondary, text: clipText(leftCol.title, 42), fontSizePt: 20, bold: true, color: 'FFFFFF', align: 'ctr'
+      }));
+      const lBodyId = nextId.v++;
+      shapes.push(pptxShape({
+        id: lBodyId, name: 'CmpLeftBody', x: 0.65, y: 2.52, w: 5.68, h: 3.95,
+        fill: 'FFFFFF', border: pal.secondary, borderPt: 1.2, anchor: 't',
+        paragraphs: (leftCol.points || []).slice(0, 4).map((p) => ({ text: `• ${clipText(p, 78)}`, sizePt: 16, color: '1E293B', align: 'r' }))
+      }));
+      animIds.push(lBodyId);
+
+      // Center VS pill
+      shapes.push(pptxShape({
+        id: nextId.v++, name: 'CmpDivider', x: 6.26, y: 3.85, w: 0.82, h: 0.82,
+        fill: pal.accent, prst: 'ellipse', text: 'مقابل', fontSizePt: 13, bold: true, color: '0F172A', align: 'ctr'
+      }));
+    } else if (layout === 'spotlight') {
+      // Generous breathing space dark spotlight slide
+      shapes.push(pptxShape({ id: nextId.v++, name: 'SpotTop', x: 0, y: 0, w: 13.333, h: 0.14, fill: pal.accent, prst: 'rect' }));
+      shapes.push(pptxShape({
+        id: nextId.v++, name: 'SpotTag', x: 4.1, y: 1.15, w: 5.1, h: 0.56,
+        fill: pal.accent, text: clipText(slide.tag || 'الفكرة المحورية في الدرس', 36), fontSizePt: 16, bold: true, color: '0F172A', align: 'ctr'
+      }));
+      const mainId = nextId.v++;
+      shapes.push(pptxShape({
+        id: mainId, name: 'SpotHeroCard', x: 1.35, y: 2.1, w: 10.63, h: 2.75,
+        fill: pal.secondary, border: pal.accent, borderPt: 2,
+        paragraphs: [
+          { text: clipText(slide.bigFact || slide.title, 70), sizePt: 30, bold: true, color: 'FFFFFF', align: 'ctr' },
+          { text: clipText(slide.detail || '', 140), sizePt: 18, bold: false, color: 'E2E8F0', align: 'ctr' }
+        ]
+      }));
+      animIds.push(mainId);
+      shapes.push(pptxShape({
+        id: nextId.v++, name: 'SpotNote', x: 1.8, y: 5.35, w: 9.73, h: 0.85,
+        fill: pal.primary, border: pal.accent, borderPt: 1,
+        text: clipText(slide.takeaway || '', 110), fontSizePt: 16, color: 'F8FAFC', align: 'ctr'
+      }));
+      shapes.push(pptxShape({
+        id: nextId.v++, name: 'SpotFooter', x: 0.65, y: 6.88, w: 12.03, h: 0.4,
+        text: clipText(slide.footer || '', 80), fontSizePt: 12, color: 'CBD5E1', align: 'r'
+      }));
+    } else if (layout === 'quiz-2x2') {
+      addStandardSlideHeader(shapes, nextId, slide, slideIndex, totalSlides, pal);
+      // Question Banner
+      const qId = nextId.v++;
+      shapes.push(pptxShape({
+        id: qId, name: 'QuizQuestion', x: 0.65, y: 1.5, w: 12.03, h: 1.25,
+        fill: pal.primary, text: clipText(slide.question || '', 115), fontSizePt: 21, bold: true, color: 'FFFFFF', align: 'r'
+      }));
+      animIds.push(qId);
+
+      // 2x2 Color-coded Options Grid
+      const opts = (slide.options || []).slice(0, 4);
+      const optColors = [pal.secondary, '2563EB', 'D97706', '059669'];
+      const letters = ['أ', 'ب', 'ج', 'د'];
+      opts.forEach((optText, i) => {
+        const row = Math.floor(i / 2);
+        const col = i % 2; // 0 = right, 1 = left (RTL)
+        const ox = col === 0 ? 6.85 : 0.65;
+        const oy = 3.0 + row * 1.38;
+        const oid = nextId.v++;
+        shapes.push(pptxShape({
+          id: oid, name: `QuizOpt${i + 1}`, x: ox, y: oy, w: 5.83, h: 1.15,
+          fill: 'FFFFFF', border: optColors[i], borderPt: 1.8,
+          text: `${letters[i]})  ${clipText(optText, 58)}`, fontSizePt: 17, bold: true, color: '0F172A', align: 'r'
+        }));
+        animIds.push(oid);
+      });
+
+      // Click-revealed Answer Banner
+      if (slide.answer) {
+        const ansId = nextId.v++;
+        shapes.push(pptxShape({
+          id: ansId, name: 'QuizAnswer', x: 0.65, y: 5.85, w: 12.03, h: 0.85,
+          fill: '15803D', text: `الإجابة الصحيحة: ${clipText(slide.answer, 95)}`, fontSizePt: 17, bold: true, color: 'FFFFFF', align: 'ctr'
+        }));
+        animIds.push(ansId);
+      }
+    } else {
+      // visual-recap (default 8th layout)
+      addStandardSlideHeader(shapes, nextId, slide, slideIndex, totalSlides, pal);
+      const points = (slide.points || slide.items || []).slice(0, 3);
+      points.forEach((pt, idx) => {
+        const pid = nextId.v++;
+        shapes.push(pptxShape({
+          id: pid, name: `RecapRow${idx + 1}`, x: 0.65, y: 1.62 + idx * 1.15, w: 12.03, h: 0.96,
+          fill: 'FFFFFF', border: 'CBD5E1', borderPt: 1,
+          text: `✔  ${clipText(pt, 105)}`, fontSizePt: 17.5, bold: false, color: '1E293B', align: 'r'
+        }));
+        animIds.push(pid);
+      });
+      // Exit Ticket Golden Callout
+      const exId = nextId.v++;
+      shapes.push(pptxShape({
+        id: exId, name: 'ExitTicket', x: 0.65, y: 5.25, w: 12.03, h: 1.32,
+        fill: pal.primary, border: pal.accent, borderPt: 2,
+        paragraphs: [
+          { text: 'بطاقة الخروج والواجب المنزلي', sizePt: 16, bold: true, color: pal.accent, align: 'r' },
+          { text: clipText(slide.exitTicket || '', 130), sizePt: 16, bold: false, color: 'FFFFFF', align: 'r' }
+        ]
+      }));
+      animIds.push(exId);
     }
 
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -539,18 +812,18 @@
     </p:spTree>
   </p:cSld>
   <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>
-  ${pptxTimingXml(animIds, 450)}
+  ${pptxTimingXml(animIds, 420)}
 </p:sld>`;
   }
 
   function buildPptxBytes(deckSpec) {
     const slides = deckSpec.slides || [];
-    const palette = deckSpec.palette || {
-      primary: '#0B63B8',
-      primaryLight: '#38B6F0',
-      accent: '#F7941D',
-      bg: '#F2F9FE'
-    };
+    const palette = Object.assign({
+      primary: '#163A5F',
+      secondary: '#0D9488',
+      accent: '#B88A2E',
+      bg: '#FAF8F5'
+    }, deckSpec.palette || {});
 
     const entries = [];
     const slideOverrides = [];
@@ -566,10 +839,7 @@
       presRels.push(`<Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${n}.xml"/>`);
       sldIdLst.push(`<p:sldId id="${256 + idx}" r:id="${rId}"/>`);
 
-      entries.push({
-        name: `ppt/slides/slide${n}.xml`,
-        data: buildSlideXml(s, idx, slides.length, palette)
-      });
+      entries.push({ name: `ppt/slides/slide${n}.xml`, data: buildSlideXml(s, idx, slides.length, palette) });
       entries.push({
         name: `ppt/slides/_rels/slide${n}.xml.rels`,
         data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -614,12 +884,7 @@
 <p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
              xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
              xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
-  <p:cSld>
-    <p:spTree>
-      <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
-      <p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
-    </p:spTree>
-  </p:cSld>
+  <p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr></p:spTree></p:cSld>
   <p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>
   <p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst>
 </p:sldMaster>`;
@@ -634,12 +899,7 @@
 <p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
              xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
              xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="blank" preserve="1">
-  <p:cSld name="Blank">
-    <p:spTree>
-      <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
-      <p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
-    </p:spTree>
-  </p:cSld>
+  <p:cSld name="Blank"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr></p:spTree></p:cSld>
   <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>
 </p:sldLayout>`;
 
@@ -649,21 +909,21 @@
 </Relationships>`;
 
     const themeXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="YemenAdenTheme">
+<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="SamaAdenProTheme">
   <a:themeElements>
-    <a:clrScheme name="Aden">
-      <a:dk1><a:srgbClr val="16242B"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>
-      <a:dk2><a:srgbClr val="0F4C5C"/></a:dk2><a:lt2><a:srgbClr val="F4F7F8"/></a:lt2>
-      <a:accent1><a:srgbClr val="0F4C5C"/></a:accent1><a:accent2><a:srgbClr val="E09F3E"/></a:accent2>
-      <a:accent3><a:srgbClr val="1B8A5A"/></a:accent3><a:accent4><a:srgbClr val="1565C0"/></a:accent4>
-      <a:accent5><a:srgbClr val="1B7A8C"/></a:accent5><a:accent6><a:srgbClr val="C62828"/></a:accent6>
-      <a:hlink><a:srgbClr val="1565C0"/></a:hlink><a:folHlink><a:srgbClr val="0F4C5C"/></a:folHlink>
+    <a:clrScheme name="SamaPro">
+      <a:dk1><a:srgbClr val="0F172A"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>
+      <a:dk2><a:srgbClr val="${cleanHex(palette.primary)}"/></a:dk2><a:lt2><a:srgbClr val="${cleanHex(palette.bg)}"/></a:lt2>
+      <a:accent1><a:srgbClr val="${cleanHex(palette.primary)}"/></a:accent1><a:accent2><a:srgbClr val="${cleanHex(palette.accent)}"/></a:accent2>
+      <a:accent3><a:srgbClr val="${cleanHex(palette.secondary)}"/></a:accent3><a:accent4><a:srgbClr val="2563EB"/></a:accent4>
+      <a:accent5><a:srgbClr val="059669"/></a:accent5><a:accent6><a:srgbClr val="E11D48"/></a:accent6>
+      <a:hlink><a:srgbClr val="0284C7"/></a:hlink><a:folHlink><a:srgbClr val="163A5F"/></a:folHlink>
     </a:clrScheme>
-    <a:fontScheme name="ArabicClean">
+    <a:fontScheme name="CairoArabic">
       <a:majorFont><a:latin typeface="Cairo"/><a:ea typeface=""/><a:cs typeface="Cairo"/></a:majorFont>
       <a:minorFont><a:latin typeface="Cairo"/><a:ea typeface=""/><a:cs typeface="Cairo"/></a:minorFont>
     </a:fontScheme>
-    <a:fmtScheme name="Simple">
+    <a:fmtScheme name="Modern">
       <a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst>
       <a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst>
       <a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst>

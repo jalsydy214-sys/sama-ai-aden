@@ -221,6 +221,12 @@
   }
   function closeAllOverlays() {
     let closed = false;
+    const fsModal = $('fullscreenPreviewModal');
+    if (fsModal && fsModal.classList.contains('open')) {
+      fsModal.classList.remove('open');
+      $('fsPreviewBody').innerHTML = '';
+      closed = true;
+    }
     document.querySelectorAll('.sheet-backdrop.open').forEach((s) => { s.classList.remove('open'); closed = true; });
     if ($('samaShell').classList.contains('canvas-open')) {
       $('samaShell').classList.remove('canvas-open');
@@ -724,19 +730,32 @@
     };
   }
 
-  // ==================== STATEFUL ARTIFACT ENGINE (LIVE MEMORY & ITERATIVE EDITS) ====================
+  // ==================== STATEFUL ARTIFACT ENGINE (LIVE MEMORY & VISUAL/CONTENT EDITS) ====================
+  function detectColorOverride(t) {
+    if (/أخضر|اخضر|زمردي|الأخضر/.test(t)) return 'green';
+    if (/أزرق|ازرق|سماوي|الأزرق|كحلي/.test(t)) return 'blue';
+    if (/ذهبي|الذهبي|تراثي/.test(t)) return 'gold';
+    if (/بنفسجي|البنفسجي/.test(t)) return 'purple';
+    if (/أحمر|احمر|مرجاني|وردي/.test(t)) return 'coral';
+    return null;
+  }
+
   function buildStatefulArtifact(type, ctx, opts = {}) {
     const enabled = getEnabledSkills();
     const wantsStoryIntro = enabled.some((s) => /قصة|حكاية/.test((s.name + ' ' + s.rules)));
     const wantsShortQuiz = enabled.some((s) => /قصير|3\s*أسئلة|ثلاثة\s*أسئلة/.test((s.name + ' ' + s.rules)));
+    const colorOverride = opts.colorOverride || null;
 
     const base = {
       type,
       version: 1,
       ctx: { ...ctx },
       title: ctx.lesson,
+      colorOverride,
       gameType: opts.gameType || 'wheel',
+      visualMode: opts.visualMode || 'infographic',
       audioMode: opts.audioMode || 'voiceover',
+      slidePreviewIdx: 0,
       updatedAt: Date.now()
     };
 
@@ -755,17 +774,23 @@
     }
 
     if (type === 'assessment-and-curriculum') {
-      const a = G.generateAssessment(ctx);
+      const a = G.generateAssessment(ctx, opts.difficulty || 'standard');
       const qs = wantsShortQuiz ? a.allQs.slice(0, 3) : a.allQs.map((q) => ({ ...q, options: [...q.options] }));
       return Object.assign(base, {
+        difficulty: opts.difficulty || 'standard',
         concepts: [...a.analysis.concepts],
         questions: qs
       });
     }
 
     if (type === 'animated-pptx') {
-      const deck = G.generateSlideDeck(ctx);
+      const deck = G.generateSlideDeck(ctx, colorOverride);
       return Object.assign(base, { deck });
+    }
+
+    if (type === 'educational-visuals') {
+      const vis = G.generateVisualSvg(ctx, base.visualMode, colorOverride);
+      return Object.assign(base, { svgMarkup: vis.svg, palette: vis.palette });
     }
 
     return base;
@@ -773,26 +798,62 @@
 
   function artifactToDocxSpec(art) {
     const ctx = art.ctx;
+    const pal = G.getSubjectPalette(ctx.subject, art.colorOverride);
+    const todayStr = new Date().toLocaleDateString('ar-YE');
+
     if (art.type === 'lesson-planner') {
+      const timeline = art.timeline || G.generateLessonPlan(ctx).timeline;
       return {
-        title: `خطة تحضير درس: ${art.title || ctx.lesson}`,
-        subtitle: `${ctx.school} · ${ctx.subject} · ${ctx.grade} · الزمن: ${ctx.duration} دقيقة (النسخة ${art.version || 1})`,
+        title: `خطة تحضير درس يومية: ${art.title || ctx.lesson}`,
+        subtitle: `${ctx.unit} · ${ctx.grade} (الإصدار ${art.version || 1})`,
+        primaryColor: pal.primary,
+        accentColor: pal.accent,
+        metaPairs: [
+          ['المادة', ctx.subject],
+          ['الصف', ctx.grade],
+          ['الدرس', art.title || ctx.lesson],
+          ['الزمن', `${ctx.duration} دقيقة`],
+          ['التاريخ', todayStr]
+        ],
         sections: [
-          { heading: 'الأهداف السلوكية القابلة للقياس', paragraphs: art.objectives || [] },
           {
-            heading: 'سير الدرس بالدقائق',
+            callout: {
+              title: 'التمهيد التشويقي والربط البيئي',
+              lines: [art.intro || timeline[0][3], `الربط ببيئة عدن واليمن: ${ctx.adenContext}`],
+              accent: pal.accent,
+              fill: 'FDF8EE'
+            }
+          },
+          { heading: 'أولاً: الأهداف السلوكية القابلة للقياس', bullets: art.objectives || [] },
+          {
+            heading: 'ثانياً: سير الدرس وتوزيع الحصة بالدقائق',
             table: {
               headers: ['المرحلة والزمن', 'دور المعلم', 'دور الطالب', 'المحتوى والأنشطة'],
-              rows: art.timeline || []
+              rows: timeline,
+              headerFill: pal.primary
             }
           },
           {
-            heading: 'التمايز والفروق الفردية',
-            paragraphs: [
-              `مسار البداية: ${art.diff?.support || ''}`,
-              `مسار الإتقان: ${art.diff?.core || ''}`,
-              `مسار التحدي: ${art.diff?.challenge || ''}`
-            ]
+            heading: 'ثالثاً: مراعاة الفروق الفردية والتمايز',
+            callout: {
+              title: 'مسارات التمايز التربوي الثلاثة',
+              lines: [
+                `مسار البداية: ${art.diff?.support || ''}`,
+                `مسار الإتقان: ${art.diff?.core || ''}`,
+                `مسار التحدي: ${art.diff?.challenge || ''}`
+              ],
+              accent: pal.secondary,
+              fill: 'F0F9FF'
+            }
+          },
+          {
+            heading: 'رابعاً: التقويم الختامي والواجب المنزلي',
+            callout: {
+              title: 'بطاقة الخروج والغلق',
+              lines: [timeline[3] ? timeline[3][3] : `تلخيص أبرز مفاهيم «${ctx.lesson}» مع مثال من بيئة عدن.`],
+              accent: '15803D',
+              fill: 'F0FDF4'
+            }
           }
         ]
       };
@@ -802,16 +863,41 @@
       const qs = art.questions || [];
       const totalPts = qs.reduce((s, q) => s + (Number(q.pts) || 2), 0);
       return {
-        title: `اختبار تقويمي: ${art.title || ctx.lesson}`,
-        subtitle: `${ctx.school} · ${ctx.subject} · ${ctx.grade} · الدرجة الكلية: ${totalPts} درجات (النسخة ${art.version || 1})`,
+        title: `ورقة عمل واختبار تقويمي: ${art.title || ctx.lesson}`,
+        subtitle: `${ctx.subject} · ${ctx.grade} · الدرجة الكلية: ${totalPts} درجات (الإصدار ${art.version || 1})`,
+        primaryColor: pal.primary,
+        accentColor: pal.accent,
+        metaPairs: [
+          ['اسم الطالب', '..................................'],
+          ['الصف', ctx.grade],
+          ['المادة', ctx.subject],
+          ['الدرجة', `...... / ${totalPts}`]
+        ],
         sections: [
+          { heading: 'أولاً: أسئلة الاختيار من متعدد (ضع دائرة حول الإجابة الصحيحة)', examQuestions: qs },
           {
-            heading: 'الأسئلة',
-            paragraphs: qs.map((q, i) => `س${i + 1} (${q.bloom} - ${q.pts} درجات): ${q.q}\n   ${q.options.map((o, oi) => `(${['أ', 'ب', 'ج'][oi] || oi + 1}) ${o}`).join('   |   ')}`)
+            heading: 'ثانياً: سؤال التفكير الناقد (اكتب إجابتك بخط واضح)',
+            examQuestions: [{
+              q: `اشرح بأسلوبك كيف نلاحظ تطبيق «${art.title || ctx.lesson}» في (${ctx.adenContext})، واذكر فائدة عملية واحدة:`,
+              bloom: 'إبداع وتطبيق',
+              pts: 2,
+              openLines: 3
+            }]
           },
           {
-            heading: 'نموذج الإجابة المعتمد للمعلم',
-            paragraphs: qs.map((q, i) => `س${i + 1}: ${q.options[q.correct]} (${q.pts} درجات)`)
+            pageBreak: true,
+            heading: 'نموذج الإجابة المعتمد للمعلم (صفحة مستقلة)',
+            callout: {
+              title: 'مفتاح التصحيح وتوزيع الدرجات',
+              lines: qs.map((q, i) => `س${i + 1} (${q.pts} درجات): ${q.options[q.correct]}`),
+              accent: '15803D',
+              fill: 'F0FDF4'
+            },
+            table: {
+              headers: ['رقم السؤال', 'المستوى المهاري', 'الإجابة الصحيحة', 'الدرجة'],
+              rows: qs.map((q, i) => [String(i + 1), q.bloom, q.options[q.correct], String(q.pts)]),
+              headerFill: '15803D'
+            }
           }
         ]
       };
@@ -861,13 +947,13 @@
     if (!art) return null;
     const t = text.trim();
 
-    const isEditVerb = /عدّل|عدل|غيّر|غير|بدّل|بدل|اختصر|بسّط|بسط|أضف|اضف|زد|زود|احذف|شيل|اجعله|اجعلها|خلّه|خله|خلّيه|خليه|حوّله|حوله|طوّر|طور/.test(t);
+    const isEditVerb = /عدّل|عدل|غيّر|غير|بدّل|بدل|اختصر|بسّط|بسط|صعّب|صعب|أضف|اضف|زد|زود|احذف|شيل|اجعله|اجعلها|خلّه|خله|خلّيه|خليه|حوّله|حوله|حوّل|حول|طوّر|طور/.test(t);
     const gradeChange = extractGradeChange(t);
-    const mentionsTarget = /الأهداف|الهدف|التمهيد|التهيئة|المقدمة|سؤال|سؤالين|أسئلة|اسئلة|النشاط|اللعبة|الشرائح|الفروق|أمثلة|امثلة|عدن/.test(t) || Boolean(gradeChange);
+    const colorChange = detectColorOverride(t);
+    const mentionsTarget = /الأهداف|الهدف|التمهيد|التهيئة|المقدمة|سؤال|سؤالين|أسئلة|اسئلة|النشاط|اللعبة|شريحة|الشرائح|ألوان|اللون|خريطة\s*مفاهيم|إنفوجرافيك|الفروق|أمثلة|امثلة|عدن/.test(t) || Boolean(gradeChange) || Boolean(colorChange);
 
     if (!isEditVerb && !mentionsTarget) return null;
-    // If user is asking for a brand-new completely different tool (e.g. "الآن أنشئ عرض PPTX"), let standard generator run unless editing existing!
-    if (/^(أنشئ|انشئ|أنشئي|حضّر|حضر|حضّري|صمّم|صمم)\s*(لي\s*)?(عرض|لعبة|فيديو|إنفوجرافيك|اختبار)/.test(t) && !/عدّل|غيّر|بدّل/.test(t)) {
+    if (/^(أنشئ|انشئ|أنشئي|حضّر|حضر|حضّري|صمّم|صمم)\s*(لي\s*)?(عرض|لعبة|فيديو|إنفوجرافيك|خريطة|اختبار)/.test(t) && !/عدّل|غيّر|بدّل|حوّل/.test(t)) {
       return null;
     }
 
@@ -875,6 +961,70 @@
     updated.version = (art.version || 1) + 1;
     updated.updatedAt = Date.now();
     const changes = [];
+
+    // 0A. Visual Color Palette Override ("غيّر ألوان العرض للأخضر"...)
+    if (colorChange) {
+      updated.colorOverride = colorChange;
+      const newPal = G.getSubjectPalette(updated.ctx.subject, colorChange);
+      if (updated.type === 'animated-pptx') {
+        if (updated.deck) updated.deck.palette = newPal;
+        else updated.deck = G.generateSlideDeck(updated.ctx, colorChange);
+      }
+      if (updated.type === 'educational-visuals') {
+        const vis = G.generateVisualSvg(updated.ctx, updated.visualMode || 'infographic', colorChange);
+        updated.svgMarkup = vis.svg;
+        updated.palette = vis.palette;
+      }
+      changes.push(`تم تغيير لوحة الألوان بالكامل إلى **${newPal.name}** مع الحفاظ على التباين والهوية البصرية.`);
+    }
+
+    // 0B. Add a new Visual Slide to an active PPTX ("أضف شريحة لعبة / تحدي / مقارنة")
+    if (updated.type === 'animated-pptx' && /أضف\s*شريحة|اضف\s*شريحة|شريحة\s*لعبة|شريحة\s*تحدي|شريحة\s*مقارنة|شريحة\s*جديدة/.test(t)) {
+      if (!updated.deck) updated.deck = G.generateSlideDeck(updated.ctx, updated.colorOverride);
+      const pts = G.parsePoints(updated.ctx.content);
+      const p0 = pts[0], p1 = pts[1] || p0;
+      let newSlide;
+      if (/مقارنة/.test(t)) {
+        newSlide = {
+          layout: 'comparison', layoutLabel: 'لوحة مقارنة إضافية',
+          title: `مقارنة تطبيقية: ${p0.term} مقابل ${p1.term}`,
+          rightCol: { title: p0.term, points: [p0.detail, `مثال واقعي من ${updated.ctx.adenContext}`] },
+          leftCol: { title: p1.term, points: [p1.detail, `دوره المكمل في درس «${updated.ctx.lesson}»`] },
+          footer: `${updated.ctx.subject} · ${updated.ctx.grade}`
+        };
+      } else {
+        newSlide = {
+          layout: 'quiz-2x2', layoutLabel: 'شريحة لعبة وتحدي',
+          title: 'تحدي سريع ولعبة الصف',
+          question: `جولة التحدي: أيّ الخيارات يربط «${p1.term}» بتطبيقه الصحيح في درس «${updated.ctx.lesson}»؟`,
+          options: [p1.detail.slice(0, 56), p0.detail.slice(0, 56), 'لا علاقة للدرس بالبيئة المحلية', 'يحدث عشوائياً دون قاعدة'],
+          answer: `${p1.detail.slice(0, 75)}`,
+          footer: `${updated.ctx.subject} · ${updated.ctx.grade}`
+        };
+      }
+      updated.deck.slides.push(newSlide);
+      updated.slidePreviewIdx = updated.deck.slides.length - 1;
+      changes.push(`تمت إضافة **${newSlide.layoutLabel}** جديدة إلى العرض (إجمالي الشرائح الآن: **${updated.deck.slides.length} شرائح**).`);
+    }
+
+    // 0C. Switch Difficulty ("صعّب الأسئلة قليلاً" / "بسّط الأسئلة")
+    if (/صعّب|صعب|أصعب|متقدم/.test(t) && (/سؤال|أسئلة|اسئلة|اختبار/.test(t) || updated.type === 'assessment-and-curriculum')) {
+      const hardA = G.generateAssessment(updated.ctx, 'hard');
+      updated.type = 'assessment-and-curriculum';
+      updated.difficulty = 'hard';
+      updated.questions = hardA.allQs;
+      changes.push(`تمت ترقية الأسئلة إلى مستوى **التحليل والتقويم والتفكير الناقد** (${updated.questions.length} أسئلة متقدمة مع نموذج الإجابة).`);
+    }
+
+    // 0D. Switch Visual SVG Mode ("حوّله إلى خريطة مفاهيم" / "إنفوجرافيك")
+    if (updated.type === 'educational-visuals' && /خريطة\s*مفاهيم|خريطة\s*ذهنية|إنفوجرافيك|انفوجرافيك/.test(t)) {
+      const nextMode = /خريطة/.test(t) ? 'concept-map' : 'infographic';
+      updated.visualMode = nextMode;
+      const vis = G.generateVisualSvg(updated.ctx, nextMode, updated.colorOverride);
+      updated.svgMarkup = vis.svg;
+      updated.palette = vis.palette;
+      changes.push(`تم تحويل الرسم البصري إلى **${nextMode === 'concept-map' ? 'خريطة مفاهيم هرمية بمنحنيات Bezier' : 'إنفوجرافيك بطاقات بصري'}**.`);
+    }
 
     // 1. Change Grade / Age Stage
     if (gradeChange) {
@@ -976,19 +1126,21 @@
       }
     }
 
-    // 5. Change Activity / Game Type (النشاط / اللعبة)
-    if (/نشاط|لعبة|عجلة|صناديق|سباق|مطابقة/.test(t)) {
+    // 5. Change Activity / Game Type (6 Studio Mechanics!)
+    if (/نشاط|لعبة|عجلة|ذاكرة|بطاقات|سحب|إفلات|تصنيف|سباق|فرق|اكتشف|الخطأ|تحدي\s*2/.test(t) && !/شريحة/.test(t)) {
       let nextGame = updated.gameType || 'wheel';
-      let label = 'نشاط تعاوني تفاعلي (فكّر – زاوج – شارك)';
-      if (/صناديق|مفاجآت/.test(t)) { nextGame = 'boxes'; label = 'لعبة صناديق المفاجآت'; }
+      let label = 'عجلة الحظ التفاعلية';
+      if (/سحب|إفلات|تصنيف/.test(t)) { nextGame = 'dragdrop'; label = 'لعبة السحب والإفلات والتصنيف'; }
+      else if (/ذاكرة|بطاقات/.test(t)) { nextGame = 'memory'; label = 'تحدي البطاقات والذاكرة'; }
+      else if (/اكتشف|خطأ|الخطأ/.test(t)) { nextGame = 'spoterror'; label = 'تحدي اكتشاف الخطأ وتصويبه'; }
       else if (/سباق|فرق/.test(t)) { nextGame = 'race'; label = 'مسابقة سباق الفرق'; }
-      else if (/مطابقة|تصنيف/.test(t)) { nextGame = 'match'; label = 'نشاط المطابقة والتصنيف'; }
+      else if (/تحدي|اختيار/.test(t)) { nextGame = 'quiz'; label = 'مسابقة الاختيار المتعدد 2×2'; }
       else if (/عجلة/.test(t)) { nextGame = 'wheel'; label = 'عجلة الحظ التفاعلية'; }
       updated.gameType = nextGame;
       if (Array.isArray(updated.timeline) && updated.timeline.length >= 3) {
         updated.timeline[2][3] = `تطبيق عملي عبر ${label} لدرس «${updated.ctx.lesson}» بمشاركة جميع المجموعات.`;
       }
-      changes.push(`تم تحديث النشاط الصفي إلى **${label}** وحفظه في النسخة الجديدة.`);
+      changes.push(`تم تحديث ميكانيكية اللعبة والنشاط إلى **${label}** مع المؤثرات الصوتية وقصاصات الاحتفال.`);
     }
 
     // 6. General Concise / Aden Enrichment edit
@@ -1093,9 +1245,15 @@
     }
 
     let gameType = 'wheel';
-    if (/صناديق|مفاجآت/.test(t)) gameType = 'boxes';
+    if (/سحب|إفلات|تصنيف/.test(t)) gameType = 'dragdrop';
+    else if (/ذاكرة|بطاقات/.test(t)) gameType = 'memory';
+    else if (/اكتشف|خطأ|الخطأ/.test(t)) gameType = 'spoterror';
     else if (/سباق|فرق/.test(t)) gameType = 'race';
-    else if (/مطابقة|تصنيف/.test(t)) gameType = 'match';
+    else if (/اختيار|تحدي\s*2/.test(t)) gameType = 'quiz';
+
+    let visualMode = /خريطة\s*مفاهيم|خريطة\s*ذهنية/.test(t) ? 'concept-map' : 'infographic';
+    let colorOverride = detectColorOverride(t);
+    let difficulty = /صعب|متقدم|تفكير\s*ناقد/.test(t) ? 'hard' : 'standard';
 
     let audioMode = 'voiceover';
     if (/نشيد|أغنية|أنشودة/.test(t)) audioMode = 'song';
@@ -1120,7 +1278,7 @@
       else { intent = 'pedagogical_idea'; ideaKind = 'general_lesson'; }
     }
 
-    return { tools, gameType, audioMode, intent, ideaKind, mentionedLesson, ctx: getActiveContext() };
+    return { tools, gameType, visualMode, colorOverride, difficulty, audioMode, intent, ideaKind, mentionedLesson, ctx: getActiveContext() };
   }
 
   async function buildOfflineAssistantReply(promptText, chat, variantOffset = 0) {
@@ -1221,6 +1379,9 @@
     // 8. Explicit Tool Request -> build stateful artifact & save as chat.activeArtifact!
     const artifacts = parsed.tools.map((type) => buildStatefulArtifact(type, ctx, {
       gameType: parsed.gameType,
+      visualMode: parsed.visualMode,
+      colorOverride: parsed.colorOverride,
+      difficulty: parsed.difficulty,
       audioMode: parsed.audioMode
     }));
 
@@ -1457,6 +1618,138 @@
     }
   }
 
+  function renderStudioArtifactCard(art, mIdx, aIdx) {
+    const meta = artifactMeta(art.type);
+    const verBadge = art.version && art.version > 1 ? ` · الإصدار ${art.version}` : '';
+    const ctx = art.ctx || getActiveContext();
+    const pal = G.getSubjectPalette(ctx.subject, art.colorOverride);
+
+    if (art.type === 'animated-pptx') {
+      const deck = art.deck || G.generateSlideDeck(ctx, art.colorOverride);
+      art.deck = deck;
+      const idx = Math.max(0, Math.min(deck.slides.length - 1, Number(art.slidePreviewIdx) || 0));
+      const slide = deck.slides[idx];
+      return `
+        <div class="studio-artifact-card">
+          <div class="artifact-head">
+            <div class="artifact-title">${meta.icon}<span>${meta.title} (${deck.slides.length} شرائح)</span></div>
+            <span class="artifact-badge">${escapeHtml(deck.palette?.name || 'PPTX RTL')}${verBadge}</span>
+          </div>
+          <div class="inline-slide-viewport" id="inlineSlide_${mIdx}_${aIdx}">
+            ${G.renderSlideHtml(slide, idx, deck.slides.length, deck.palette)}
+          </div>
+          <div class="slide-carousel-nav">
+            <button class="btn btn-ghost btn-sm" type="button" data-slide-step="${mIdx}:${aIdx}:-1">السابقة</button>
+            <div class="slide-carousel-meta">
+              <span dir="ltr">${idx + 1} / ${deck.slides.length}</span>
+              <span>·</span>
+              <span>${escapeHtml(slide.layoutLabel || '')}</span>
+            </div>
+            <button class="btn btn-ghost btn-sm" type="button" data-slide-step="${mIdx}:${aIdx}:1">التالية</button>
+          </div>
+          <div class="artifact-actions">
+            <button class="btn btn-primary btn-sm" type="button" data-fs-art="${mIdx}:${aIdx}">${SVG.eye}<span>معاينة ملء الشاشة</span></button>
+            <button class="btn btn-ghost btn-sm" type="button" data-export-art="${mIdx}:${aIdx}">${SVG.download}<span>تنزيل PPTX</span></button>
+          </div>
+        </div>
+      `;
+    }
+
+    if (art.type === 'educational-visuals') {
+      const mode = art.visualMode || 'infographic';
+      const vis = G.generateVisualSvg(ctx, mode, art.colorOverride);
+      art.svgMarkup = vis.svg;
+      return `
+        <div class="studio-artifact-card">
+          <div class="artifact-head">
+            <div class="artifact-title">${meta.icon}<span>${mode === 'concept-map' ? 'خريطة المفاهيم البصرية' : 'الإنفوجرافيك البصري'}</span></div>
+            <span class="artifact-badge">SVG + PNG${verBadge}</span>
+          </div>
+          <div class="game-mechanic-pills">
+            <button class="game-mech-pill ${mode === 'infographic' ? 'active' : ''}" type="button" data-vis-mode="${mIdx}:${aIdx}:infographic">إنفوجرافيك بطاقات</button>
+            <button class="game-mech-pill ${mode === 'concept-map' ? 'active' : ''}" type="button" data-vis-mode="${mIdx}:${aIdx}:concept-map">خريطة مفاهيم (Bezier)</button>
+          </div>
+          <div class="inline-svg-viewport">${vis.svg}</div>
+          <div class="artifact-actions">
+            <button class="btn btn-primary btn-sm" type="button" data-fs-art="${mIdx}:${aIdx}">${SVG.eye}<span>ملء الشاشة</span></button>
+            <button class="btn btn-ghost btn-sm" type="button" data-export-art="${mIdx}:${aIdx}">${SVG.download}<span>تنزيل PNG</span></button>
+            <button class="btn btn-ghost btn-sm" type="button" data-export-svg="${mIdx}:${aIdx}">${SVG.download}<span>SVG</span></button>
+          </div>
+        </div>
+      `;
+    }
+
+    if (art.type === 'interactive-activities') {
+      const curMode = art.gameType || 'wheel';
+      const mechs = [
+        ['wheel', 'عجلة الحظ'], ['quiz', 'تحدي 2×2'], ['memory', 'الذاكرة'],
+        ['race', 'سباق الفرق'], ['dragdrop', 'سحب وإفلات'], ['spoterror', 'اكتشف الخطأ']
+      ];
+      return `
+        <div class="studio-artifact-card">
+          <div class="artifact-head">
+            <div class="artifact-title">${meta.icon}<span>${meta.title}</span></div>
+            <span class="artifact-badge">HTML5 · صوت + قصاصات${verBadge}</span>
+          </div>
+          <p class="artifact-desc">${escapeHtml(art.title || ctx.lesson)} — ${escapeHtml(ctx.grade)} (تعمل 100% أوفلاين على السبورة الذكية والجوال)</p>
+          <div class="game-mechanic-pills">
+            ${mechs.map(([k, lbl]) => `<button class="game-mech-pill ${curMode === k ? 'active' : ''}" type="button" data-game-mech="${mIdx}:${aIdx}:${k}">${lbl}</button>`).join('')}
+          </div>
+          <div class="artifact-actions">
+            <button class="btn btn-primary btn-sm" type="button" data-fs-art="${mIdx}:${aIdx}">${SVG.play}<span>العب بملء الشاشة</span></button>
+            <button class="btn btn-ghost btn-sm" type="button" data-export-art="${mIdx}:${aIdx}">${SVG.download}<span>تنزيل HTML5</span></button>
+          </div>
+        </div>
+      `;
+    }
+
+    if (art.type === 'lesson-planner' || art.type === 'assessment-and-curriculum') {
+      const isQuiz = art.type === 'assessment-and-curriculum';
+      const countInfo = isQuiz
+        ? `${(art.questions || []).length} أسئلة + صفحة نموذج الإجابة`
+        : `${(art.objectives || []).length} أهداف + جدول بالدقائق + صناديق إبراز`;
+      const previewLine = isQuiz
+        ? (art.questions && art.questions[0] ? `س1: ${art.questions[0].q}` : '')
+        : (art.objectives && art.objectives[0] ? art.objectives[0] : '');
+      return `
+        <div class="studio-artifact-card">
+          <div class="artifact-head">
+            <div class="artifact-title">${meta.icon}<span>${meta.title}</span></div>
+            <span class="artifact-badge">Word .docx + PDF${verBadge}</span>
+          </div>
+          <div class="editorial-mini-preview">
+            <div class="editorial-mini-banner" style="background:${pal.primary};border-bottom:3px solid ${pal.accent};">
+              <strong>${escapeHtml(art.title || ctx.lesson)}</strong>
+              <span style="font-size:0.7rem;color:#F8FAFC;">${escapeHtml(ctx.grade)}</span>
+            </div>
+            <div class="editorial-mini-body">
+              <div><strong>${countInfo}</strong></div>
+              ${previewLine ? `<div style="color:#475569;">${escapeHtml(previewLine)}</div>` : ''}
+            </div>
+          </div>
+          <div class="artifact-actions">
+            <button class="btn btn-primary btn-sm" type="button" data-fs-art="${mIdx}:${aIdx}">${SVG.eye}<span>معاينة وطباعة PDF</span></button>
+            <button class="btn btn-ghost btn-sm" type="button" data-export-art="${mIdx}:${aIdx}">${SVG.download}<span>تنزيل Word (.docx)</span></button>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="studio-artifact-card">
+        <div class="artifact-head">
+          <div class="artifact-title">${meta.icon}<span>${meta.title}</span></div>
+          <span class="artifact-badge">${meta.badge}${verBadge}</span>
+        </div>
+        <p class="artifact-desc">${escapeHtml(art.title || ctx.lesson)} — ${escapeHtml(ctx.grade)}</p>
+        <div class="artifact-actions">
+          <button class="btn btn-primary btn-sm" type="button" data-open-art="${mIdx}:${aIdx}">${SVG.eye}<span>معاينة</span></button>
+          <button class="btn btn-ghost btn-sm" type="button" data-export-art="${mIdx}:${aIdx}">${SVG.download}<span>تنزيل</span></button>
+        </div>
+      </div>
+    `;
+  }
+
   function renderChatArea() {
     const chat = getActiveChat();
     const container = $('chatContainer');
@@ -1478,23 +1771,7 @@
       }
 
       const artifactsHtml = (m.artifacts && m.artifacts.length)
-        ? `<div class="artifact-grid">${m.artifacts.map((art, aIdx) => {
-            const meta = artifactMeta(art.type);
-            const verBadge = art.version && art.version > 1 ? ` · الإصدار ${art.version}` : '';
-            return `
-              <div class="artifact-card">
-                <div class="artifact-head">
-                  <div class="artifact-title">${meta.icon}<span>${meta.title}</span></div>
-                  <span class="artifact-badge">${meta.badge}${verBadge}</span>
-                </div>
-                <p class="artifact-desc">${escapeHtml(art.title || art.ctx?.lesson || '')} — ${escapeHtml(art.ctx?.grade || '')}</p>
-                <div class="artifact-actions">
-                  <button class="btn btn-primary btn-sm" type="button" data-open-art="${mIdx}:${aIdx}">${SVG.eye}<span>معاينة</span></button>
-                  <button class="btn btn-ghost btn-sm" type="button" data-export-art="${mIdx}:${aIdx}">${SVG.download}<span>تصدير</span></button>
-                </div>
-              </div>
-            `;
-          }).join('')}</div>`
+        ? m.artifacts.map((art, aIdx) => renderStudioArtifactCard(art, mIdx, aIdx)).join('')
         : '';
 
       // Self-Learning Skill Suggestion Card (subtle & non-intrusive)
@@ -1556,8 +1833,60 @@
     container.querySelectorAll('[data-open-art]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const [mi, ai] = btn.getAttribute('data-open-art').split(':').map(Number);
+        openCanvas(chat.messages[mi].artifacts[ai]);
+      });
+    });
+
+    container.querySelectorAll('[data-fs-art]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [mi, ai] = btn.getAttribute('data-fs-art').split(':').map(Number);
+        openFullscreenPreview(chat.messages[mi].artifacts[ai]);
+      });
+    });
+
+    container.querySelectorAll('[data-slide-step]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const [mi, ai, delta] = btn.getAttribute('data-slide-step').split(':').map(Number);
         const art = chat.messages[mi].artifacts[ai];
-        openCanvas(art);
+        if (!art || !art.deck) return;
+        const total = art.deck.slides.length;
+        art.slidePreviewIdx = ((Number(art.slidePreviewIdx) || 0) + delta + total) % total;
+        await persistActiveChat();
+        renderChatArea();
+      });
+    });
+
+    container.querySelectorAll('[data-vis-mode]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const [mi, ai, mode] = btn.getAttribute('data-vis-mode').split(':');
+        const art = chat.messages[Number(mi)].artifacts[Number(ai)];
+        if (!art) return;
+        art.visualMode = mode;
+        const vis = G.generateVisualSvg(art.ctx, mode, art.colorOverride);
+        art.svgMarkup = vis.svg;
+        await persistActiveChat();
+        renderChatArea();
+      });
+    });
+
+    container.querySelectorAll('[data-game-mech]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const [mi, ai, mech] = btn.getAttribute('data-game-mech').split(':');
+        const art = chat.messages[Number(mi)].artifacts[Number(ai)];
+        if (!art) return;
+        art.gameType = mech;
+        await persistActiveChat();
+        renderChatArea();
+      });
+    });
+
+    container.querySelectorAll('[data-export-svg]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const [mi, ai] = btn.getAttribute('data-export-svg').split(':').map(Number);
+        const art = chat.messages[mi].artifacts[ai];
+        const ctx = art.ctx || getActiveContext();
+        const svg = art.svgMarkup || G.generateVisualSvg(ctx, art.visualMode || 'infographic', art.colorOverride).svg;
+        await saveOutputFile('images', `تصميم_${G.safeSlug(art.title || ctx.lesson)}.svg`, svg, 'image/svg+xml', false);
       });
     });
 
@@ -1759,15 +2088,16 @@
       const deck = art.deck || G.generateSlideDeck(ctx);
       await saveOutputFile('presentations', `عرض_${slug}.pptx`, XML.buildPptxBytes(deck), 'application/vnd.openxmlformats-officedocument.presentationml.presentation', true);
     } else if (art.type === 'interactive-activities') {
-      const html = G.generateStandaloneGameHtml(ctx, art.gameType || 'wheel');
+      const html = G.generateStandaloneGameHtml(ctx, art.gameType || 'wheel', art.colorOverride);
       await saveOutputFile('activities', `لعبة_${slug}.html`, html, 'text/html', false);
     } else if (art.type === 'educational-visuals') {
-      const offCanvas = document.createElement('canvas');
-      G.renderVisualToCanvas(offCanvas, ctx, 'infographic');
-      const bin = atob(offCanvas.toDataURL('image/png').split(',')[1]);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      await saveOutputFile('images', `إنفوجرافيك_${slug}.png`, bytes, 'image/png', true);
+      const svg = art.svgMarkup || G.generateVisualSvg(ctx, art.visualMode || 'infographic', art.colorOverride).svg;
+      try {
+        const pngBytes = await G.svgToPngBytes(svg, 1920, 1080);
+        await saveOutputFile('images', `إنفوجرافيك_${slug}.png`, pngBytes, 'image/png', true);
+      } catch (e) {
+        await saveOutputFile('images', `إنفوجرافيك_${slug}.svg`, svg, 'image/svg+xml', false);
+      }
     } else if (art.type === 'voice-and-songs') {
       const res = G.generateAudioScripts(ctx, art.audioMode || 'voiceover');
       await saveOutputFile('audio', `صوت_${slug}.md`, `# ${ctx.lesson}\n\n${res.directed}\n\n---\n\n${res.clean}`, 'text/markdown', false);
@@ -1777,6 +2107,121 @@
     } else if (art.type === 'assessment-and-curriculum') {
       const spec = artifactToDocxSpec(art);
       await saveOutputFile('assessments', `اختبار_${slug}.docx`, XML.buildDocxBytes(spec), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', true);
+    }
+  }
+
+  // ==================== FULLSCREEN STUDIO PREVIEW MODAL ====================
+  function openFullscreenPreview(art) {
+    const modal = $('fullscreenPreviewModal');
+    const titleEl = $('fsPreviewTitle');
+    const actsEl = $('fsPreviewActions');
+    const bodyEl = $('fsPreviewBody');
+    const ctx = art.ctx || getActiveContext();
+    const pal = G.getSubjectPalette(ctx.subject, art.colorOverride);
+
+    modal.classList.add('open');
+    Native.hapticTap('LIGHT');
+
+    if (art.type === 'animated-pptx') {
+      const deck = art.deck || G.generateSlideDeck(ctx, art.colorOverride);
+      let sIdx = Number(art.slidePreviewIdx) || 0;
+      titleEl.textContent = `العرض التقديمي — ${art.title || ctx.lesson}`;
+      actsEl.innerHTML = `<button class="btn btn-primary btn-sm" id="fsDlPptx" type="button">${SVG.download}<span>تنزيل PPTX</span></button>`;
+      $('fsDlPptx').onclick = () => quickExportArtifact(art);
+
+      const renderFsSlide = () => {
+        const s = deck.slides[sIdx];
+        bodyEl.innerHTML = `
+          <div class="fs-slide-frame">${G.renderSlideHtml(s, sIdx, deck.slides.length, deck.palette)}</div>
+          <div style="display:flex;align-items:center;gap:14px;">
+            <button class="btn btn-ghost" id="fsSlidePrev" type="button">الشريحة السابقة</button>
+            <span dir="ltr" style="font-weight:700;color:#F8FAFC;">${sIdx + 1} / ${deck.slides.length} · ${escapeHtml(s.layoutLabel || '')}</span>
+            <button class="btn btn-primary" id="fsSlideNext" type="button">الشريحة التالية</button>
+          </div>
+        `;
+        $('fsSlidePrev').onclick = () => { sIdx = (sIdx - 1 + deck.slides.length) % deck.slides.length; renderFsSlide(); };
+        $('fsSlideNext').onclick = () => { sIdx = (sIdx + 1) % deck.slides.length; renderFsSlide(); };
+      };
+      renderFsSlide();
+    } else if (art.type === 'interactive-activities') {
+      titleEl.textContent = `لعبة تفاعلية — ${art.title || ctx.lesson}`;
+      actsEl.innerHTML = `<button class="btn btn-primary btn-sm" id="fsDlGame" type="button">${SVG.download}<span>تنزيل HTML5</span></button>`;
+      $('fsDlGame').onclick = () => quickExportArtifact(art);
+      const html = G.generateStandaloneGameHtml(ctx, art.gameType || 'wheel', art.colorOverride);
+      bodyEl.innerHTML = `<iframe class="fs-game-iframe" id="fsGameFrame" title="لعبة تفاعلية"></iframe>`;
+      $('fsGameFrame').srcdoc = html;
+    } else if (art.type === 'educational-visuals') {
+      const mode = art.visualMode || 'infographic';
+      const vis = G.generateVisualSvg(ctx, mode, art.colorOverride);
+      titleEl.textContent = `${mode === 'concept-map' ? 'خريطة المفاهيم' : 'الإنفوجرافيك'} — ${art.title || ctx.lesson}`;
+      actsEl.innerHTML = `
+        <button class="btn btn-primary btn-sm" id="fsDlPng" type="button">${SVG.download}<span>PNG</span></button>
+        <button class="btn btn-ghost btn-sm" id="fsDlSvg" type="button">${SVG.download}<span>SVG</span></button>
+        <button class="btn btn-ghost btn-sm" onclick="window.print()" type="button">${SVG.printer}<span>PDF</span></button>
+      `;
+      $('fsDlPng').onclick = () => quickExportArtifact(art);
+      $('fsDlSvg').onclick = () => saveOutputFile('images', `تصميم_${G.safeSlug(art.title || ctx.lesson)}.svg`, vis.svg, 'image/svg+xml', false);
+      bodyEl.innerHTML = `<div class="fs-svg-frame">${vis.svg}</div>`;
+    } else if (art.type === 'lesson-planner' || art.type === 'assessment-and-curriculum') {
+      const isQuiz = art.type === 'assessment-and-curriculum';
+      titleEl.textContent = `${isQuiz ? 'الاختبار التقويمي' : 'خطة تحضير الدرس'} — ${art.title || ctx.lesson}`;
+      actsEl.innerHTML = `
+        <button class="btn btn-primary btn-sm" id="fsDlDocx" type="button">${SVG.download}<span>Word (.docx)</span></button>
+        <button class="btn btn-ghost btn-sm" onclick="window.print()" type="button">${SVG.printer}<span>طباعة / PDF</span></button>
+      `;
+      $('fsDlDocx').onclick = () => quickExportArtifact(art);
+
+      if (isQuiz) {
+        const qs = art.questions || G.generateAssessment(ctx).allQs;
+        const totalPts = qs.reduce((s, q) => s + (Number(q.pts) || 2), 0);
+        bodyEl.innerHTML = `
+          <div class="fs-doc-wrap doc-paper">
+            <div class="doc-banner" style="background:${pal.primary};border-bottom:4px solid ${pal.accent};">
+              <div style="font-size:0.78rem;color:#F5D07E;font-weight:700;">مدارس سماء عدن الأهلية النموذجية · المنهج اليمني (عدن)</div>
+              <h3 style="margin:4px 0;">ورقة عمل واختبار: ${escapeHtml(art.title || ctx.lesson)}</h3>
+              <small>${escapeHtml(ctx.subject)} · ${escapeHtml(ctx.grade)} · الدرجة الكلية: ${totalPts} درجات (الإصدار ${art.version || 1})</small>
+            </div>
+            <table class="styled-table">
+              <thead><tr><th>#</th><th>السؤال والخيارات</th><th>المستوى</th><th>الدرجة</th></tr></thead>
+              <tbody>${qs.map((q, i) => `<tr><td><strong>${i + 1}</strong></td><td><strong>${escapeHtml(q.q)}</strong><br>${q.options.map((o, oi) => `◯ (${['أ', 'ب', 'ج', 'د'][oi] || oi + 1}) ${escapeHtml(o)}`).join(' &nbsp;|&nbsp; ')}</td><td>${escapeHtml(q.bloom)}</td><td>${q.pts}</td></tr>`).join('')}</tbody>
+            </table>
+            <div style="background:#F0FDF4;border-right:4px solid #15803D;padding:12px 14px;border-radius:10px;margin-top:14px;">
+              <h4 style="color:#15803D;margin:0 0 6px;">نموذج الإجابة المعتمد للمعلم (صفحة مستقلة عند التصدير)</h4>
+              <ul style="margin:0;padding-right:18px;">${qs.map((q, i) => `<li><strong>س${i + 1}:</strong> ${escapeHtml(q.options[q.correct])} (${q.pts} درجات)</li>`).join('')}</ul>
+            </div>
+          </div>
+        `;
+      } else {
+        const objectives = art.objectives || G.generateLessonPlan(ctx).objectives;
+        const timeline = art.timeline || G.generateLessonPlan(ctx).timeline;
+        const diff = art.diff || G.generateLessonPlan(ctx).diff;
+        bodyEl.innerHTML = `
+          <div class="fs-doc-wrap doc-paper">
+            <div class="doc-banner" style="background:${pal.primary};border-bottom:4px solid ${pal.accent};">
+              <div style="font-size:0.78rem;color:#F5D07E;font-weight:700;">مدارس سماء عدن الأهلية النموذجية · المنهج اليمني (عدن)</div>
+              <h3 style="margin:4px 0;">خطة تحضير درس: ${escapeHtml(art.title || ctx.lesson)}</h3>
+              <small>${escapeHtml(ctx.subject)} · ${escapeHtml(ctx.grade)} · ${ctx.duration} دقيقة (الإصدار ${art.version || 1})</small>
+            </div>
+            <div style="background:#FDF8EE;border-right:4px solid ${pal.accent};padding:10px 14px;border-radius:10px;margin-bottom:12px;">
+              <strong style="color:${pal.accent};">التمهيد التشويقي:</strong>
+              <p style="margin:4px 0 0;">${escapeHtml(art.intro || timeline[0][3])}</p>
+            </div>
+            <h4 style="color:${pal.primary};margin:0 0 6px;">الأهداف السلوكية القابلة للقياس</h4>
+            <ul style="margin-top:0;">${objectives.map((o) => `<li>${escapeHtml(o)}</li>`).join('')}</ul>
+            <h4 style="color:${pal.primary};margin:12px 0 6px;">سير الدرس بالدقائق</h4>
+            <table class="styled-table">
+              <thead><tr><th>المرحلة</th><th>دور المعلم</th><th>دور الطالب</th><th>المحتوى</th></tr></thead>
+              <tbody>${timeline.map((r) => `<tr><td><strong>${escapeHtml(r[0])}</strong></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(r[2])}</td><td style="white-space:pre-line;">${escapeHtml(r[3])}</td></tr>`).join('')}</tbody>
+            </table>
+            <div style="background:#F0F9FF;border-right:4px solid ${pal.secondary};padding:10px 14px;border-radius:10px;margin-top:12px;">
+              <strong style="color:${pal.primary};">مسارات الفروق الفردية:</strong>
+              <p style="margin:4px 0;"><strong>البداية:</strong> ${escapeHtml(diff.support)}</p>
+              <p style="margin:4px 0;"><strong>الإتقان:</strong> ${escapeHtml(diff.core)}</p>
+              <p style="margin:4px 0;"><strong>التحدي:</strong> ${escapeHtml(diff.challenge)}</p>
+            </div>
+          </div>
+        `;
+      }
     }
   }
 
@@ -2398,6 +2843,7 @@
     };
 
     $('closeCanvasBtn').onclick = () => $('samaShell').classList.remove('canvas-open');
+    $('closeFsPreviewBtn').onclick = () => { $('fullscreenPreviewModal').classList.remove('open'); $('fsPreviewBody').innerHTML = ''; };
     $('newChatBtn').onclick = () => createNewChat(true);
     $('topbarNewChatBtn').onclick = () => createNewChat(true);
 
