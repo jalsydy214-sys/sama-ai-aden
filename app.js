@@ -28,12 +28,15 @@
 
   const EXPLABS_MODELS = [
     'gemini-4-neon',
+    'claude-sonnet-5.5',
+    'claude-opus-5.5',
     'gemini-4-argon',
     'gpt-6.2-sol',
+    'claude-haiku-5.5',
     'gemini-3.8-flash',
     'gpt-6-luna',
-    'claude-opus-5.5',
     'kimi-k3.1-pro',
+    'kimi-k2.6',
     'minimax-m3-batch'
   ];
   const MODEL_COOLDOWN_MS = 180000;
@@ -50,7 +53,7 @@
       model: 'auto-smart',
       endpoint: 'https://api.experientiallabs.ai/v1/chat/completions',
       needsKey: true,
-      help: 'الوضع الذكي التلقائي عبر Experiential Labs: تختار سما AI أفضل نموذج من بين الـ 8 نماذج (بما فيها gemini-4-neon) وتنتقل تلقائياً عند توقف أي نموذج.'
+      help: 'الوضع الذكي التلقائي عبر Experiential Labs: تختار سما AI أفضل نموذج من بين الـ 11 نموذجاً (تضم gemini-4-neon وclaude-sonnet-5.5 وclaude-haiku-5.5 وkimi-k2.6) وتنتقل تلقائياً خلال ثوانٍ عند توقف أي نموذج.'
     },
     openrouter: {
       model: 'meta-llama/llama-3.3-70b-instruct:free',
@@ -1428,13 +1431,13 @@
     if (preferredModel && preferredModel !== 'auto-smart' && EXPLABS_MODELS.includes(preferredModel)) {
       ranked = [preferredModel, ...EXPLABS_MODELS.filter((m) => m !== preferredModel)];
     } else if (t.length > 260 || /حزمة|شامل|حلل|لخص|وحدة|إبداع|صمّم|خريطة|إنفوجرافيك/.test(t)) {
-      ranked = ['gemini-4-neon', 'gemini-4-argon', 'kimi-k3.1-pro', 'minimax-m3-batch', 'claude-opus-5.5', 'gpt-6.2-sol', 'gpt-6-luna', 'gemini-3.8-flash'];
+      ranked = ['gemini-4-neon', 'claude-sonnet-5.5', 'gemini-4-argon', 'kimi-k3.1-pro', 'kimi-k2.6', 'claude-opus-5.5', 'gpt-6.2-sol', 'minimax-m3-batch', 'gpt-6-luna', 'claude-haiku-5.5', 'gemini-3.8-flash'];
     } else if (/رياضيات|فيزياء|كيمياء|معادلة|اختبار|أسئلة/.test(t)) {
-      ranked = ['gpt-6.2-sol', 'gemini-4-neon', 'gemini-4-argon', 'kimi-k3.1-pro', 'claude-opus-5.5', 'gpt-6-luna', 'gemini-3.8-flash', 'minimax-m3-batch'];
+      ranked = ['gpt-6.2-sol', 'gemini-4-neon', 'claude-sonnet-5.5', 'gemini-4-argon', 'kimi-k3.1-pro', 'kimi-k2.6', 'claude-opus-5.5', 'gpt-6-luna', 'claude-haiku-5.5', 'gemini-3.8-flash', 'minimax-m3-batch'];
     } else if (/خطة|تحضير|نشيد|قصة|عربي|نحو|إسلامية/.test(t)) {
-      ranked = ['claude-opus-5.5', 'gemini-4-neon', 'gemini-4-argon', 'gpt-6.2-sol', 'gpt-6-luna', 'kimi-k3.1-pro', 'gemini-3.8-flash', 'minimax-m3-batch'];
+      ranked = ['claude-sonnet-5.5', 'claude-opus-5.5', 'gemini-4-neon', 'gemini-4-argon', 'kimi-k2.6', 'gpt-6.2-sol', 'gpt-6-luna', 'kimi-k3.1-pro', 'claude-haiku-5.5', 'gemini-3.8-flash', 'minimax-m3-batch'];
     } else {
-      ranked = ['gemini-4-neon', 'gemini-3.8-flash', 'gemini-4-argon', 'gpt-6-luna', 'minimax-m3-batch', 'gpt-6.2-sol', 'claude-opus-5.5', 'kimi-k3.1-pro'];
+      ranked = ['claude-haiku-5.5', 'gemini-3.8-flash', 'gemini-4-neon', 'claude-sonnet-5.5', 'kimi-k2.6', 'gemini-4-argon', 'gpt-6-luna', 'gpt-6.2-sol', 'claude-opus-5.5', 'kimi-k3.1-pro', 'minimax-m3-batch'];
     }
     const now = Date.now();
     return [...ranked.filter((m) => (modelCooldownUntil[m] || 0) <= now), ...ranked.filter((m) => (modelCooldownUntil[m] || 0) > now)];
@@ -2567,7 +2570,7 @@
     } else if (aiConfig.provider === 'explabs') {
       const isAuto = !aiConfig.model || aiConfig.model === 'auto-smart';
       if (lbl) lbl.textContent = isAuto ? 'ذكي' : aiConfig.model;
-      if (summary) summary.textContent = isAuto ? 'Experiential Labs · التوجيه الذكي (8 نماذج)' : `Experiential Labs · ${aiConfig.model}`;
+      if (summary) summary.textContent = isAuto ? 'Experiential Labs · التوجيه الذكي (11 نموذجاً)' : `Experiential Labs · ${aiConfig.model}`;
       if (isAuto) document.querySelector('[data-quick-engine="auto-smart"]')?.classList.add('active');
     } else {
       if (lbl) lbl.textContent = aiConfig.model || aiConfig.provider;

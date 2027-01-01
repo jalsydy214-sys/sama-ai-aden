@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=9" />
 </head>
 <body>
   <!-- Ambient Spatial Mascot Wallpaper + Aurora Canvas + 2% Tactile Noise -->
@@ -250,8 +250,8 @@
           <small>ذاكرة سياقية + مهارات دون إنترنت</small>
         </button>
         <button type="button" class="engine-quick-item" data-quick-engine="auto-smart">
-          <strong>السحابي الذكي (8 نماذج)</strong>
-          <small>يضم gemini-4-neon + تبديل فوري</small>
+          <strong>السحابي الذكي (11 نموذجاً)</strong>
+          <small>توجيه ذكي + انتقال تلقائي فوري</small>
         </button>
       </div>
 
@@ -260,7 +260,7 @@
           <label for="aiProviderSelect">مزوّد الذكاء الاصطناعي</label>
           <select id="aiProviderSelect">
             <option value="builtin">المحرك المدمج الدائم (أوفلاين — دون مفتاح)</option>
-            <option value="explabs">Experiential Labs (8 نماذج مع تبديل تلقائي)</option>
+            <option value="explabs">Experiential Labs (11 نموذجاً مع تبديل تلقائي)</option>
             <option value="openrouter">OpenRouter (نماذج مفتوحة المصدر مجانية)</option>
             <option value="gemini">Google Gemini API (Google AI Studio)</option>
             <option value="groq">Groq (نماذج Llama فائقة السرعة)</option>
@@ -274,14 +274,17 @@
         <div class="ctx-field" id="explabsPresetWrap" style="display:none;">
           <label for="explabsModelPreset">نموذج Experiential Labs</label>
           <select id="explabsModelPreset">
-            <option value="auto-smart">اختيار ذكي تلقائي (الأفضل لكل طلب)</option>
+            <option value="auto-smart">اختيار ذكي تلقائي (الأفضل لكل طلب — 11 نموذجاً)</option>
             <option value="gemini-4-neon">gemini-4-neon — الأحدث والأقوى (Flagship)</option>
+            <option value="claude-sonnet-5.5">claude-sonnet-5.5 — صياغة تربوية وتحضير إبداعي</option>
+            <option value="claude-opus-5.5">claude-opus-5.5 — تحضير معمّق وأدبيات وأناشيد</option>
             <option value="gemini-4-argon">gemini-4-argon — تحليل متقدم وإنتاج شامل</option>
             <option value="gpt-6.2-sol">gpt-6.2-sol — العلوم والرياضيات والاختبارات</option>
-            <option value="gemini-3.8-flash">gemini-3.8-flash — سرعة فائقة</option>
+            <option value="claude-haiku-5.5">claude-haiku-5.5 — محادثة فورية سريعة وخفيفة</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash — سرعة فائقة للأفكار والألعاب</option>
             <option value="gpt-6-luna">gpt-6-luna — متوازن وشامل</option>
-            <option value="claude-opus-5.5">claude-opus-5.5 — التحضير والكتابة والأناشيد</option>
-            <option value="kimi-k3.1-pro">kimi-k3.1-pro — تحليل النصوص الطويلة</option>
+            <option value="kimi-k3.1-pro">kimi-k3.1-pro — تحليل النصوص والكتب الطويلة</option>
+            <option value="kimi-k2.6">kimi-k2.6 — تلخيص وتحليل سياقي سريع</option>
             <option value="minimax-m3-batch">minimax-m3-batch — معالجة شاملة</option>
           </select>
         </div>
@@ -394,10 +397,10 @@
 
   <div class="toast-container" id="toastContainer"></div>
 
-  <script src="native_bridge.js?v=8"></script>
-  <script src="storage_db.js?v=8"></script>
-  <script src="zip_builder.js?v=8"></script>
-  <script src="generators.js?v=8"></script>
-  <script src="app.js?v=8"></script>
+  <script src="native_bridge.js?v=9"></script>
+  <script src="storage_db.js?v=9"></script>
+  <script src="zip_builder.js?v=9"></script>
+  <script src="generators.js?v=9"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
