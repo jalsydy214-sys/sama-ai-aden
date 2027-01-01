@@ -7,22 +7,33 @@
   <meta name="description" content="سما AI — المساعد الذكي الشامل لمعلمي مدارس سماء عدن الأهلية النموذجية وفق المنهج اليمني (عدن). يعمل أوفلاين على الويب والأندرويد والآيفون والكمبيوتر." />
   <meta property="og:title" content="سما AI — مدارس سماء عدن الأهلية النموذجية" />
   <meta property="og:description" content="أستوديو تحضير الدروس الذكي: خطط Word، عروض PowerPoint متحركة، ألعاب صفية HTML5، إنفوجرافيك، صوتيات، واختبارات للمنهج اليمني." />
-  <meta property="og:image" content="assets/icon-512.png" />
+  <meta property="og:image" content="assets/sama-mascot.png?v=4" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="ar_YE" />
-  <meta name="theme-color" content="#F9F8F5" id="metaThemeColor" />
+  <meta name="theme-color" content="#060913" id="metaThemeColor" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="سما AI" />
-  <link rel="manifest" href="manifest.json" />
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
-  <link rel="icon" type="image/png" href="assets/icon-192.png" />
+  <link rel="manifest" href="manifest.json?v=4" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=4" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=4" />
+  <link rel="shortcut icon" type="image/png" href="assets/icon-192.png?v=4" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body>
+  <!-- Ambient Spatial Mascot Wallpaper + Aurora Canvas + 2% Tactile Noise -->
+  <div class="aurora-canvas" aria-hidden="true">
+    <div class="mascot-wallpaper-blur"></div>
+    <div class="mascot-wallpaper"></div>
+    <div class="mascot-wallpaper-veil"></div>
+    <div class="aurora-orb sky"></div>
+    <div class="aurora-orb gold"></div>
+    <div class="noise-overlay"></div>
+  </div>
+
   <div class="sama-shell" id="samaShell">
     <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
@@ -31,7 +42,7 @@
       <div class="sidebar-brand">
         <div class="brand-identity">
           <div class="school-logo-mini">
-            <img src="assets/sama-logo.png" alt="شخصية سما AI" />
+            <img src="assets/sama-mascot.png" alt="شخصية سما AI" />
           </div>
           <div style="min-width:0;">
             <h1 class="brand-name">سما AI</h1>
@@ -105,7 +116,7 @@
             <svg class="icon-svg" viewBox="0 0 24 24"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
           </button>
           <div class="header-brand">
-            <img src="assets/sama-logo.png" alt="سما AI" class="header-emblem" />
+            <img src="assets/sama-mascot.png" alt="سما AI" class="header-emblem" />
             <span class="header-title">سما AI</span>
           </div>
         </div>
@@ -206,8 +217,10 @@
 
       <!-- ================= TAB 1: SAMA AI CHAT ================= -->
       <section class="app-tab-view active" id="tab-chat">
-        <div class="chat-scroll" id="chatScroll">
-          <div class="chat-container" id="chatContainer"></div>
+        <div class="chat-scroll-shell">
+          <div class="chat-scroll" id="chatScroll">
+            <div class="chat-container" id="chatContainer"></div>
+          </div>
         </div>
 
         <div class="composer-area">
@@ -254,31 +267,33 @@
               </div>
             </div>
 
-            <div class="composer-capsule">
-              <textarea id="composerInput" class="composer-input" rows="1" placeholder="اكتب طلبك لسما AI... مثال: حضّر درس دورة الماء للصف الخامس"></textarea>
-              <div class="composer-toolbar">
-                <div class="composer-tools-right">
-                  <label class="composer-tool-btn" title="إرفاق ملف (PDF أو نص أو صورة)">
-                    <svg class="icon-svg sm" viewBox="0 0 24 24"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-                    <span class="tool-text-hide-xs">إرفاق ملف</span>
-                    <input type="file" id="attachLessonFile" accept=".pdf,.txt,.md,.json,image/*" style="display:none;" />
-                  </label>
+            <div class="composer-glow-shell">
+              <div class="composer-capsule">
+                <textarea id="composerInput" class="composer-input" rows="1" placeholder="تحدّث مع سما... مثلاً: أعطيني فكرة تمهيد مشوّق لدرس دورة الماء"></textarea>
+                <div class="composer-toolbar">
+                  <div class="composer-tools-right">
+                    <label class="composer-tool-btn" title="إرفاق ملف (PDF أو نص أو صورة)">
+                      <svg class="icon-svg sm" viewBox="0 0 24 24"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                      <span class="tool-text-hide-xs">إرفاق ملف</span>
+                      <input type="file" id="attachLessonFile" accept=".pdf,.txt,.md,.json,image/*" style="display:none;" />
+                    </label>
 
-                  <button class="composer-tool-btn" id="voiceInputBtn" type="button" title="الإملاء الصوتي بالعربية">
-                    <svg class="icon-svg sm mic-static-icon" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
-                    <span class="voice-waveform" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>
-                    <span class="tool-text-hide-xs" id="voiceBtnLabel">صوت</span>
-                  </button>
+                    <button class="composer-tool-btn" id="voiceInputBtn" type="button" title="الإملاء الصوتي بالعربية">
+                      <svg class="icon-svg sm mic-static-icon" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                      <span class="voice-waveform" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>
+                      <span class="tool-text-hide-xs" id="voiceBtnLabel">صوت</span>
+                    </button>
 
-                  <button class="composer-tool-btn" id="openAntigravityBridgeBtn" type="button" title="أمر Antigravity الجاهز">
-                    <svg class="icon-svg sm" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
-                    <span class="tool-text-hide-xs">أمر Antigravity</span>
+                    <button class="composer-tool-btn" id="openAntigravityBridgeBtn" type="button" title="أمر Antigravity الجاهز">
+                      <svg class="icon-svg sm" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
+                      <span class="tool-text-hide-xs">أمر Antigravity</span>
+                    </button>
+                  </div>
+
+                  <button class="send-circle-btn" id="sendBtn" type="button" title="إرسال إلى سما AI" aria-label="إرسال">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
                   </button>
                 </div>
-
-                <button class="send-circle-btn" id="sendBtn" type="button" title="إرسال إلى سما AI" aria-label="إرسال">
-                  <svg class="icon-svg" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
-                </button>
               </div>
             </div>
           </div>
@@ -364,8 +379,8 @@
                 <span>المظهر وحجم الخط</span>
               </h3>
               <div class="segmented-control" id="themeSegmented">
-                <button class="seg-btn active" data-set-theme="light" type="button">نهاري عاجي</button>
-                <button class="seg-btn" data-set-theme="dark" type="button">ليلي فحمي</button>
+                <button class="seg-btn active" data-set-theme="dark" type="button">ياقوتي زجاجي</button>
+                <button class="seg-btn" data-set-theme="light" type="button">نهاري عاجي</button>
                 <button class="seg-btn" data-set-theme="smartboard" type="button">السبورة الذكية</button>
               </div>
               <div class="segmented-control" id="fontSizeSegmented">
@@ -652,10 +667,10 @@
 
   <div class="toast-container" id="toastContainer"></div>
 
-  <script src="native_bridge.js"></script>
-  <script src="storage_db.js"></script>
-  <script src="zip_builder.js"></script>
-  <script src="generators.js"></script>
-  <script src="app.js"></script>
+  <script src="native_bridge.js?v=5"></script>
+  <script src="storage_db.js?v=5"></script>
+  <script src="zip_builder.js?v=5"></script>
+  <script src="generators.js?v=5"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

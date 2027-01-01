@@ -22,7 +22,7 @@
   const STORAGE_CHATS = 'sama_ai_conversations_v1';
   const STORAGE_CTX = 'sama_ai_ctx_v1';
   const STORAGE_AI = 'sama_ai_provider_v1';
-  const STORAGE_THEME = 'sama_ai_theme_v2';
+  const STORAGE_THEME = 'sama_ai_theme_v3';
   const STORAGE_FONT = 'sama_ai_fontsize_v1';
 
   const EXPLABS_MODELS = [
@@ -146,8 +146,10 @@
 
   // ==================== THEME & FONT SIZE ====================
   function applyTheme(isDark) {
-    document.body.classList.toggle('dark-theme', isDark);
+    document.body.classList.toggle('light-theme', !isDark);
     Native.setStatusBarTheme(isDark);
+    const metaTheme = $('metaThemeColor');
+    if (metaTheme) metaTheme.setAttribute('content', isDark ? '#060913' : '#F8F7F3');
     const svg = $('themeIconSvg');
     if (svg) svg.innerHTML = isDark ? SVG_ICONS.sun : SVG_ICONS.moon;
     try { localStorage.setItem(STORAGE_THEME, isDark ? 'dark' : 'light'); } catch (e) {}
@@ -163,7 +165,7 @@
   }
 
   function syncSettingsControls() {
-    const isDark = document.body.classList.contains('dark-theme');
+    const isDark = !document.body.classList.contains('light-theme');
     const isSmart = document.body.classList.contains('smartboard-mode');
     document.querySelectorAll('#themeSegmented .seg-btn').forEach((b) => {
       const m = b.getAttribute('data-set-theme');
@@ -176,13 +178,13 @@
   }
 
   function initThemeAndFont() {
-    let savedTheme = 'light';
+    let savedTheme = 'dark';
     let savedFont = 'md';
     try {
-      savedTheme = localStorage.getItem(STORAGE_THEME) || 'light';
+      savedTheme = localStorage.getItem(STORAGE_THEME) || 'dark';
       savedFont = localStorage.getItem(STORAGE_FONT) || 'md';
     } catch (e) {}
-    applyTheme(savedTheme === 'dark');
+    applyTheme(savedTheme !== 'light');
     applyFontSize(savedFont);
   }
 
@@ -286,9 +288,15 @@
     if (!cfg || cfg.provider === 'builtin') return null;
     if (PROVIDER_DEFAULTS[cfg.provider]?.needsKey && !cfg.apiKey && !((serverOnline || isDesktopElectron) && cfg.provider === 'explabs')) return null;
 
-    const systemPrompt = `أنت سما AI، المساعدة الذكية الشاملة لمدارس سماء عدن الأهلية النموذجية وفق المنهج اليمني المعتمد في عدن.
-افهم كلام المعلم بسلاسة سواء كتب بالفصحى أو باللهجة اليمنية اليومية، وأجب بأسلوب واضح ومرتب ومباشر ومفيد للتنفيذ الفوري داخل الصف، مع ربط الأمثلة ببيئة عدن واليمن ومراعاة المرحلة (${ctx.grade}) والفروق الفردية.
-بيانات الدرس النشط: المادة (${ctx.subject})، الصف (${ctx.grade})، الوحدة (${ctx.unit})، الدرس (${ctx.lesson})، الربط البيئي (${ctx.adenContext}).`;
+    const systemPrompt = `أنتِ «سما»، المساعدة الشخصية الذكية والودودة والمبدعة لمعلم في مدارس سماء عدن الأهلية النموذجية (المنهج اليمني — عدن).
+
+قواعد شخصيتك وأسلوبك الصارم:
+1. تحدثي بأسلوب حواري طبيعي، دافئ، وعملي كزميلة تدريس مبدعة (Creative Co-Teacher) تساعد المعلم بشغف وذكاء، وافهمي كلامه بالفصحى أو باللهجة اليمنية اليومية بسلاسة.
+2. عند التحيات العادية (مرحباً، السلام عليكم، أهلاً، هلا، صباح الخير، كيفك...): ردّي بجملة أو جملتين ودودتين وطبيعيتين فقط مثل: «يا أهلاً بك يا أستاذ! يومك جميل، إيش الدرس أو الفكرة اللي حاب نشتغل عليها اليوم؟». ممنوع تماماً سرد قائمة الوظائف أو تكرار التعريف بالمدرسة أو تقديم محتوى لم يُطلب.
+3. الالتزام الصارم بما يطلبه المعلم فقط (No Unsolicited Output): أعطِ المعلم ما طلبه بالضبط دون زيادة غير مطلوبة؛ فإذا طلب فكرة تمهيد أعطه أفكار تمهيد إبداعية فقط ولا تكتبي خطة كاملة أو اختباراً لم يطلبه. وإذا كان الطلب عاماً أو ينقصه الصف أو عنوان الدرس، اسأليه بلطف واختصار في سطر واحد.
+4. الإبداع والعملية: قدّمي أفكاراً صفية مبتكرة وواقعية قابلة للتنفيذ الفوري، واربطيها ببيئة عدن واليمن بلمسة طبيعية عندما يخدم ذلك الدرس. وفي نهاية الرد فقط (عند الحاجة)، يمكنك اقتراح خطوة تالية قصيرة جداً في جملة واحدة اختيارية دون فرضها.
+
+سياق الدرس النشط حالياً (استخدميه فقط إذا كان مرتبطاً بطلب المعلم): المادة (${ctx.subject})، الصف (${ctx.grade})، الدرس (${ctx.lesson}).`;
 
     const recentHistory = (historyMsgs || []).slice(-6).map((m) => ({
       role: m.role === 'user' ? 'user' : 'assistant',
@@ -595,10 +603,13 @@
     });
   }
 
-  // ==================== SMART ARABIC INTENT PARSER ====================
+  // ==================== SMART ARABIC INTENT PARSER & NATURAL CO-TEACHER ====================
+  let offlineReplySeed = 0;
+
   function parseTeacherPrompt(text) {
     const t = text.trim();
     const ctxPatch = {};
+    let mentionedLesson = false;
 
     const sampleHit = G.SAMPLE_LESSONS.find((s) =>
       t.includes(s.lesson) ||
@@ -609,6 +620,7 @@
       (s.id === 'physics-ohm' && /أوم|المقاومة\s*الكهربائية/.test(t))
     );
     if (sampleHit) {
+      mentionedLesson = true;
       Object.assign(ctxPatch, {
         stage: sampleHit.stage, grade: sampleHit.grade, subject: sampleHit.subject,
         unit: sampleHit.unit, lesson: sampleHit.lesson, duration: sampleHit.duration,
@@ -647,9 +659,10 @@
         if (rx.test(t)) { ctxPatch.subject = name; break; }
       }
 
-      const lessonMatch = t.match(/(?:لدرس|درس|بعنوان|موضوع|عن|حول)\s*[«"']?([^،.\n]+?)(?:[»"']|\s+(?:للصف|الصف|في\s+مادة|مع|وأنشئ|وصمم|وحضّر|بسرعة|للعيال|للطلاب|$))/);
-      if (lessonMatch && lessonMatch[1] && lessonMatch[1].trim().length >= 3 && !/^(هذا|الدرس|نفس|فوق|الماضي|الفروق|الطلاب)/.test(lessonMatch[1].trim())) {
+      const lessonMatch = t.match(/(?:لدرس|درس|بعنوان|موضوع|عن|حول)\s*[«"']?([^،.\n؟?]+?)(?:[»"']|\s+(?:للصف|الصف|في\s+مادة|مع|وأنشئ|وصمم|وحضّر|بسرعة|للعيال|للطلاب|$))/);
+      if (lessonMatch && lessonMatch[1] && lessonMatch[1].trim().length >= 3 && !/^(هذا|الدرس|نفس|فوق|الماضي|الفروق|الطلاب|سريع|جديد|اليوم)/.test(lessonMatch[1].trim())) {
         const title = lessonMatch[1].trim();
+        mentionedLesson = true;
         ctxPatch.lesson = title;
         ctxPatch.content = `المفهوم الأول في ${title}: تعريف الفكرة الأساسية وأهميتها وفق المنهج اليمني (عدن).\nالمفهوم الثاني في ${title}: أمثلة تطبيقية واضحة من حياة الطالب اليومية.\nالمفهوم الثالث في ${title}: الربط العملي بالبيئة المحلية في عدن واليمن.\nالخلاصة والتطبيق: مهارات التفكير الناقد والاستنتاج في ${title}.`;
       }
@@ -662,16 +675,16 @@
       if (activeMode === 'bundle') tools = ['lesson-planner', 'animated-pptx', 'interactive-activities', 'assessment-and-curriculum'];
       else tools = [activeMode];
     } else {
-      if (/حزمة|متكاملة|كامل|شامل|كل\s*الأدوات|كل\s*شي/.test(t)) {
+      if (/حزمة|متكاملة|كامل\s*الأدوات|كل\s*الأدوات|كل\s*شي/.test(t)) {
         tools = ['lesson-planner', 'animated-pptx', 'interactive-activities', 'educational-visuals', 'assessment-and-curriculum'];
       } else {
         if (/خطة|تحضير|حضّر|حضر|وورد|word|docx/i.test(t)) tools.push('lesson-planner');
         if (/عرض|بوربوينت|باوربوينت|شرائح|سلايد|pptx|تقديمي/i.test(t)) tools.push('animated-pptx');
-        if (/لعبة|لعب|نشاط|أنشطة|عجلة|صناديق|سباق|مطابقة|تفاعلي|مسابقة|فروق/i.test(t)) tools.push('interactive-activities');
-        if (/صورة|إنفوجرافيك|انفوجرافيك|خريطة\s*مفاهيم|خريطة\s*ذهنية|ملصق|بطاقة|بوستر/i.test(t)) tools.push('educational-visuals');
-        if (/صوت|تعليق|نشيد|أنشودة|أغنية|قصة|حكاية|tts/i.test(t)) tools.push('voice-and-songs');
+        if (/لعبة|لعب|عجلة|صناديق|سباق|مطابقة|مسابقة\s*تفاعلية|html5/i.test(t)) tools.push('interactive-activities');
+        if (/صورة|إنفوجرافيك|انفوجرافيك|خريطة\s*مفاهيم|خريطة\s*ذهنية|ملصق|بطاقة\s*بصرية|بوستر/i.test(t)) tools.push('educational-visuals');
+        if (/تعليق\s*صوتي|نشيد|أنشودة|أغنية|قصة\s*للدرس|حكاية|tts/i.test(t)) tools.push('voice-and-songs');
         if (/فيديو|مونتاج|ريلز|شورتس|سبورة\s*بيضاء|مقطع/i.test(t)) tools.push('video-montage');
-        if (/اختبار|ورقة\s*عمل|أسئلة|اسئلة|تقويم|امتحان|تحليل|مع\s*الحل|بالحل|نموذج\s*إجابة/i.test(t)) tools.push('assessment-and-curriculum');
+        if (/اختبار|ورقة\s*عمل|بنك\s*أسئلة|تقويم|امتحان|مع\s*الحل|بالحل|نموذج\s*إجابة/i.test(t)) tools.push('assessment-and-curriculum');
       }
     }
 
@@ -684,42 +697,137 @@
     if (/نشيد|أغنية|أنشودة/.test(t)) audioMode = 'song';
     else if (/قصة|حكاية/.test(t)) audioMode = 'story';
 
-    const isGeneralChat = tools.length === 0 && /^(مرحبا|أهلا|السلام|هلا|كيف|ما هو|من أنت|ساعدني|شكراً|شكرا)/.test(t);
-    if (!tools.length && !isGeneralChat) {
-      tools = ['lesson-planner', 'animated-pptx', 'interactive-activities'];
+    // Detect conversational intent BEFORE falling back to unsolicited tools!
+    let intent = 'explicit_tools';
+    let ideaKind = null;
+
+    if (tools.length === 0) {
+      const normalized = t.replace(/[؟?!.،,\s]+/g, ' ').trim();
+      const isPureGreeting = /^(مرحبا|مرحباً|اهلا|أهلا|أهلاً|اهلين|أهلين|هلا|يا هلا|السلام عليكم|سلام عليكم|سلام|صباح الخير|صباح النور|مساء الخير|مساء النور|كيفك|كيف الحال|كيف حالك|اخبارك|أخبارك|هاي|اهلاً بك|أهلاً بك|hi|hello|hey)(\s+(يا\s*)?(سما|سماء|مساعد|مساعدة|بوت))?$/i.test(normalized);
+      const isThanks = /^(شكرا|شكراً|مشكور|مشكورة|يعطيك العافية|تسلم|تسلمي|يسلمو|جزاك الله خير|بارك الله فيك|رائع|ممتاز|جميل|تمام|أحسنت|احسنت|حلو)(\s+(لك|سما|جدا|جداً))?$/i.test(normalized);
+      const isCapabilities = /ماذا\s*تستطيع|إيش\s*تقدر|ايش\s*تقدر|وش\s*تقدر|ما\s*قدراتك|إيش\s*خدماتك|ايش\s*خدماتك|كيف\s*تساعد|من\s*أنت|من\s*انت|عرفيني\s*بنفسك|شو\s*بتعملي/.test(t);
+
+      if (isPureGreeting) {
+        intent = 'greeting';
+      } else if (isThanks) {
+        intent = 'thanks';
+      } else if (isCapabilities) {
+        intent = 'capabilities';
+      } else if (/تمهيد|تهيئة|مقدمة|افتتاحية|بداية\s*الدرس|أشد\s*انتباه|اشد\s*انتباه|أجذب|اجذب|تشويق/.test(t)) {
+        intent = 'pedagogical_idea';
+        ideaKind = 'warmup';
+      } else if (/اشرح|شرح|بسّط|بسط|تشبيه|مثال|أمثلة|امثلة|كيف\s*أوصل|كيف\s*اوصل|كيف\s*أشرح|كيف\s*اشرح|فهمني|مفهوم/.test(t)) {
+        intent = 'pedagogical_idea';
+        ideaKind = 'explain';
+      } else if (/استراتيجية|نشاط|فكرة|أفكار|افكار|تفاعل|تحفيز|مجموعات|مشاغبين|الانتباه|صف|واجب|سؤال|أسئلة|اسئلة|كيف\s*أتعامل|كيف\s*اتعامل/.test(t)) {
+        intent = 'pedagogical_idea';
+        ideaKind = 'strategy';
+      } else if (!mentionedLesson || t.length < 28) {
+        intent = 'clarify';
+      } else {
+        intent = 'pedagogical_idea';
+        ideaKind = 'general_lesson';
+      }
     }
 
-    return { tools, gameType, audioMode, isGeneralChat, ctx: getContext() };
+    return { tools, gameType, audioMode, intent, ideaKind, mentionedLesson, ctx: getContext() };
   }
 
-  function buildAssistantReply(promptText) {
+  function buildAssistantReply(promptText, variantOffset = 0) {
     const parsed = parseTeacherPrompt(promptText);
     const ctx = parsed.ctx;
-    const stage = G.AGE_STAGES[ctx.stage] || G.AGE_STAGES.upper;
+    const pick = (arr) => arr[(offlineReplySeed++ + variantOffset) % arr.length];
 
-    if (parsed.isGeneralChat) {
+    // 1. Natural Warm Greeting — 1–2 sentences ONLY, ZERO feature list, ZERO unsolicited cards
+    if (parsed.intent === 'greeting') {
+      const greetings = [
+        'يا أهلاً بك يا أستاذ! يومك جميل، إيش الدرس أو الفكرة اللي حاب نشتغل عليها اليوم؟',
+        'وعليكم السلام ورحمة الله يا أستاذ! منوّر، كيف أقدر أساعدك في حصتك اليوم؟',
+        'أهلاً وسهلاً يا أستاذ! جاهزة نبدع معاً، عندك درس تحضّره ولا فكرة سريعة حاب نطوّرها؟',
+        'يا هلا بك يا أستاذ! عساك بخير، قلّي إيش في بالك لحصة اليوم وخلّينا نبدأ فوراً.'
+      ];
+      return { text: pick(greetings), artifacts: [], showCapabilityChips: false };
+    }
+
+    // 2. Natural Thanks / Acknowledgement
+    if (parsed.intent === 'thanks') {
+      const replies = [
+        'العفو يا أستاذ، يسعدني جداً أساعدك! أي فكرة أو تعديل ثاني أنا حاضرة.',
+        'الله يسعدك يا أستاذ! بالتوفيق في حصتك، وإذا احتجت أي لمسة إضافية نادني بس.',
+        'تسلم يا أستاذ! متى ما حبيت نطوّر فكرة جديدة لطلابك أنا هنا.'
+      ];
+      return { text: pick(replies), artifacts: [], showCapabilityChips: false };
+    }
+
+    // 3. Teacher explicitly asks what Sama can do -> concise friendly overview + interactive capability chips
+    if (parsed.intent === 'capabilities') {
       return {
-        text: `أهلاً بك يا أستاذ. أنا **سما AI**، المساعدة الذكية لـ **مدارس سماء عدن الأهلية النموذجية** وفق المنهج اليمني المعتمد.\n\nأساعدك مباشرة في إعداد:\n• **خطط الدروس الرسمية (Word .docx)** بالأهداف السلوكية والفروق الفردية.\n• **عروض PowerPoint (.pptx) متحركة بالتتابع** باللغة العربية.\n• **ألعاب صفية تفاعلية HTML5** تعمل دون إنترنت على السبورات الذكية.\n• **إنفوجرافيك وخرائط مفاهيم، أناشيد وتعليقات صوتية، مونتاج فيديو، واختبارات مع نماذج الإجابة.**`,
-        artifacts: [
-          { type: 'lesson-planner', ctx },
-          { type: 'animated-pptx', ctx },
-          { type: 'interactive-activities', ctx, gameType: 'wheel' }
-        ]
+        text: 'أنا مساعدتك الشخصية في التحضير والأفكار الصفية يا أستاذ — نتبادل الأفكار للتمهيد والشرح، ولما تحتاج ملفات جاهزة أقدر أجهّز لك أي نوع تطلبه بضغطة زر. اضغط على أي بطاقة بالأسفل لتجربتها مباشرة:',
+        artifacts: [],
+        showCapabilityChips: true
       };
     }
 
+    // 4. Vague request -> 1 short friendly clarifying question
+    if (parsed.intent === 'clarify') {
+      return {
+        text: 'أبشر يا أستاذ! بس قلّي إيش عنوان الدرس والصف، وهل حاب نبدأ بفكرة تمهيد أو شرح مبسّط ولا نجهّز لك ملفاً معيناً؟',
+        artifacts: [],
+        showCapabilityChips: false
+      };
+    }
+
+    // 5. Focused Creative Co-Teacher Ideas (NO unsolicited Word/PPTX/Quiz files!)
+    if (parsed.intent === 'pedagogical_idea') {
+      const lesson = ctx.lesson;
+      const aden = ctx.adenContext || 'بيئة عدن';
+
+      if (parsed.ideaKind === 'warmup') {
+        const warmupVariants = [
+          `حلو جداً! إليك 3 أفكار تمهيد مشوّقة وسريعة (3–4 دقائق) لدرس **«${lesson}»**:\n\n1. **لغز الدقيقة الواحدة:** ابدأ بسؤال يثير فضول الطلاب حول **${lesson}** واربطه بشيء يرونه يومياً في ${aden}، واتركهم يتوقعون الإجابة في ثنائيات قبل كشف السر.\n2. **تجربة أو مشهد حيّ:** اعرض صورة أو أداة بسيطة من داخل الصف تمثّل الفكرة الأساسية في **${lesson}**، واسألهم: *«لو اختفى هذا الشيء ليوم واحد، إيش بيصير؟»*\n3. **تحدي الكلمات الثلاث:** اكتب 3 كلمات مفتاحية من الدرس على السبورة واطلب من الطلاب تخمين الرابط بينها خلال 45 ثانية.\n\nتحب نطوّر واحدة من هذه الأفكار إلى سيناريو حوار قصير تقوله أول ما تدخل الصف؟`,
+          `فكرة رائعة! عشان تشدّ انتباه طلاب **${ctx.grade}** من أول لحظة في درس **«${lesson}»** جرّب إحدى هذه الافتتاحيات:\n\n1. **قصة قصيرة من واقعنا:** احكِ موقفاً طريفاً مدته 30 ثانية لطالب اسمه سالم وهو يلاحظ **${lesson}** عند ${aden}، ثم توقف عند الذروة واسأل الطلاب: *«برأيكم إيش السبب؟»*\n2. **صندوق التخمين:** أخبرهم أن في يدك فكرة سرية تخص **${lesson}**، ولهم 3 أسئلة فقط بنعم أو لا لاكتشافها.\n3. **التصويت باليد:** اطرح عبارة مثيرة للجدل (صحيحة أو خاطئة) عن الدرس، واطلب منهم رفع اليد للموافقة أو الرفض مع ذكر السبب.\n\nتريدني أكتب لك نص التمهيد جاهزاً بالإلقاء للخيار اللي عجبك؟`
+        ];
+        return { text: pick(warmupVariants), artifacts: [], showCapabilityChips: false };
+      }
+
+      if (parsed.ideaKind === 'explain') {
+        return {
+          text: `لتوصيل **«${lesson}»** لطلاب **${ctx.grade}** بسلاسة ومن غير تعقيد، جرب هذا التسلسل العملي:\n\n• **التشبيه القريب من حياتهم:** اربط الفكرة الأساسية بمشهد مألوف من ${aden} أو الحياة اليومية حتى يتخيّلها الطالب قبل أن يحفظ المصطلح.\n• **قاعدة الـ 3 خطوات:** قسّم الشرح إلى 3 محطات قصيرة، وبعد كل محطة اطلب من طالبين يعيدون الفكرة بكلماتهم الخاصة في جملة واحدة.\n• **سؤال كشف الفهم السريع:** اسألهم مثالاً معاكساً (*«متى لا ينطبق هذا الكلام؟»*) — هذا يكشف لك فوراً من فهم فعلاً ومن حفظ فقط.\n\nتحب أعطيك مثالاً تطبيقياً محدداً أو سؤال تحدٍّ للمتفوقين على نفس النقطة؟`,
+          artifacts: [],
+          showCapabilityChips: false
+        };
+      }
+
+      if (parsed.ideaKind === 'strategy') {
+        return {
+          text: `جميل! هذه 3 أفكار عملية ومبتكرة تقدر تطبّقها فوراً داخل الصف في **«${lesson}»** بدون تجهيز معقّد:\n\n1. **فكّر – زاوج – شارك (بمؤقت 90 ثانية):** سؤال واحد ذكي على السبورة، يفكر كل طالب 20 ثانية، يناقش زميله 40 ثانية، ثم تختار 3 ثنائيات عشوائياً.\n2. **محقق الخطأ المقصود:** اكتب حلاً أو معلومة فيها خطأ واحد خفي عن **${lesson}**، واجعل الصف يتنافس كفرق لاكتشافه وتصحيحه.\n3. **بطاقة الخروج السريعة:** آخر دقيقتين في الحصة، يكتب كل طالب «شيء واحد جديد فهمته اليوم» أو «سؤال واحد بقي في بالي».\n\nحاب نحوّل وحدة منها إلى لعبة تفاعلية جاهزة للسبورة الذكية؟`,
+          artifacts: [],
+          showCapabilityChips: false
+        };
+      }
+
+      return {
+        text: `بخصوص درس **«${lesson}»** (${ctx.grade})، نقدر نخلي الحصة تفاعلية وممتعة بسهولة! قلّي بس إيش تحب نبدأ به الآن: فكرة تمهيد مشوّق، تبسيط لمفهوم معين، أم نجهّز لك خطة أو عرضاً أو اختباراً جاهزاً؟`,
+        artifacts: [],
+        showCapabilityChips: false
+      };
+    }
+
+    // 6. Explicit Tool Request -> generate ONLY the exact requested tools!
     const toolLabels = {
       'lesson-planner': 'خطة الدرس الرسمية (Word)',
       'animated-pptx': 'العرض التقديمي المتحرك (PPTX)',
       'interactive-activities': 'اللعبة التفاعلية الصفية (HTML5)',
-      'educational-visuals': 'التصميم البصري والإنفوجرافيك (PNG)',
-      'voice-and-songs': 'النص الصوتي / النشيد التعليمي',
-      'video-montage': 'فيديو الدرس التعليمي (8 أساليب)',
-      'assessment-and-curriculum': 'الاختبار وورقة العمل (Word + HTML5)'
+      'educational-visuals': 'الإنفوجرافيك البصري (PNG)',
+      'voice-and-songs': 'التعليق الصوتي / النشيد',
+      'video-montage': 'فيديو الدرس التعليمي',
+      'assessment-and-curriculum': 'الاختبار ونموذج الإجابة'
     };
 
-    const listText = parsed.tools.map((k) => `— ${toolLabels[k]}`).join('\n');
-    const replyText = `تم إعداد محتوى درس **«${ctx.lesson}»** (${ctx.subject} — ${ctx.grade}) وفق المنهج اليمني المعتمد في عدن، بما يلائم **${stage.label}** مع الربط ببيئة **(${ctx.adenContext})**:\n\n${listText}\n\nاختر **معاينة** لفتح الأداة في مساحة العرض، أو **تصدير** لحفظها فوراً:`;
+    const listText = parsed.tools.map((k) => `• ${toolLabels[k]}`).join('\n');
+    const replyText = parsed.tools.length === 1
+      ? `تم تجهيز **${toolLabels[parsed.tools[0]]}** لدرس **«${ctx.lesson}»** (${ctx.grade}) يا أستاذ. تقدر تفتحه بالمعاينة أو تصدّره مباشرة من البطاقة أدناه:`
+      : `جاهز يا أستاذ! أعددت لك المطلوب لدرس **«${ctx.lesson}»** (${ctx.grade}):\n\n${listText}\n\nاضغط **معاينة** للعرض والتعديل أو **تصدير** للحفظ فوراً:`;
 
     const artifacts = parsed.tools.map((type) => ({
       type,
@@ -728,74 +836,87 @@
       audioMode: parsed.audioMode
     }));
 
-    return { text: replyText, artifacts };
+    return { text: replyText, artifacts, showCapabilityChips: true };
   }
 
-  // ==================== TAB 1: WELCOME HERO & CHAT ====================
+  // ==================== TAB 1: WELCOME HERO & LIVING MASCOT ====================
   function renderWelcomeHero() {
     document.body.classList.remove('has-chat');
     const container = $('chatContainer');
     container.innerHTML = `
       <div class="welcome-hero">
-        <div class="emblem-medallion-wrap reveal-item" style="--delay:0ms;">
-          <div class="emblem-halo" aria-hidden="true"></div>
-          <div class="emblem-medallion">
-            <img src="assets/sama-logo.png" alt="شخصية سما — مساعد مدارس سماء عدن الذكي" />
+        <div class="mascot-stage reveal-item" id="mascotStage" style="--delay:0ms;" role="button" tabindex="0" aria-label="شخصية سما التفاعلية">
+          <div class="mascot-halo" aria-hidden="true"></div>
+          <div class="mascot-ripple r1" aria-hidden="true"></div>
+          <div class="mascot-ripple r2" aria-hidden="true"></div>
+          <div class="mascot-ripple r3" aria-hidden="true"></div>
+          <div class="mascot-energy-ring" aria-hidden="true"></div>
+          <div class="mascot-frame">
+            <img src="assets/sama-mascot.png" alt="شخصية سما — مساعد مدارس سماء عدن الذكي" />
           </div>
         </div>
 
         <div class="eyebrow-badge reveal-item" style="--delay:60ms;">
-          <img src="assets/school-logo.png" alt="" class="eyebrow-school-icon" />
+          <img src="assets/sama-mascot.png" alt="" class="eyebrow-school-icon" style="border-radius:50%;object-fit:cover;" />
           <span>مدارس سماء عدن الأهلية النموذجية · المنهج اليمني</span>
         </div>
 
         <h2 class="hero-heading reveal-item" style="--delay:120ms;">
-          أهلاً بك يا أستاذ، <span class="hero-heading-accent">أنا سما AI</span>
+          يا أهلاً بك يا أستاذ، أنا سما AI
         </h2>
 
         <p class="hero-sub reveal-item" style="--delay:170ms;">
-          أستوديو تحضير الدروس الذكي — يعمل أوفلاين على الجوال والكمبيوتر والويب لإعداد خطط Word وعروض PPTX والألعاب الصفية والاختبارات.
+          تحدّث معي بشكل طبيعي لأفكار التمهيد والشرح، أو اطلب أي خطة Word وعرض PPTX ولعبة صفية بضغطة واحدة.
         </p>
 
         <div class="prompt-cards-grid reveal-item" style="--delay:220ms;">
-          <button class="starter-card" type="button" data-starter="حضّري لي حزمة درس متكاملة لدرس دورة الماء في الطبيعة للصف الخامس الأساسي مع خطة Word وعرض PPTX متحرك ولعبة عجلة الحظ واختبار">
+          <button class="starter-card" type="button" data-starter="أعطيني فكرة تمهيد مشوّق لدرس دورة الماء في الطبيعة للصف الخامس">
             <div class="starter-card-top">
-              <span class="starter-icon-box">${SVG_ICONS.layers}</span>
+              <span class="starter-icon-box">${SVG_ICONS.chat}</span>
               <span style="color:var(--text-tertiary);">${SVG_ICONS.arrowUpLeft}</span>
             </div>
-            <h3>حزمة درس متكاملة</h3>
-            <p>دورة الماء في الطبيعة (علوم — خامس): خطة Word، عرض PPTX، لعبة، واختبار</p>
+            <h3>فكرة تمهيد إبداعي</h3>
+            <p>افتتاحيات ذكية تشدّ انتباه الطلاب في أول 3 دقائق من الحصة</p>
           </button>
 
-          <button class="starter-card" type="button" data-starter="أنشئي عرض بوربوينت PPTX متحرك بالتتابع لدرس الجملة الاسمية المبتدأ والخبر للصف الرابع مع إنفوجرافيك">
+          <button class="starter-card" type="button" data-starter="حضّري لي خطة درس Word لدرس دورة الماء في الطبيعة للصف الخامس الأساسي">
+            <div class="starter-card-top">
+              <span class="starter-icon-box">${SVG_ICONS.fileText}</span>
+              <span style="color:var(--text-tertiary);">${SVG_ICONS.arrowUpLeft}</span>
+            </div>
+            <h3>تحضير خطة درس Word</h3>
+            <p>أهداف سلوكية، سير الحصة بالدقائق، ومسارات الفروق الفردية</p>
+          </button>
+
+          <button class="starter-card" type="button" data-starter="أنشئي عرض بوربوينت PPTX متحرك بالتتابع لدرس الجملة الاسمية المبتدأ والخبر للصف الرابع">
             <div class="starter-card-top">
               <span class="starter-icon-box">${SVG_ICONS.presentation}</span>
               <span style="color:var(--text-tertiary);">${SVG_ICONS.arrowUpLeft}</span>
             </div>
             <h3>عرض PowerPoint متحرك</h3>
-            <p>الجملة الاسمية (عربي — رابع): شرائح عربية RTL تظهر بالتتابع عند النقر</p>
+            <p>شرائح عربية RTL تظهر بالتتابع عند النقر على السبورة الذكية</p>
           </button>
 
-          <button class="starter-card" type="button" data-starter="صمّمي لعبة صناديق المفاجآت HTML5 ونشيد تعليمي لدرس الصدق والأمانة للصف الثاني الأساسي">
+          <button class="starter-card" type="button" data-starter="صمّمي لعبة صناديق المفاجآت HTML5 لدرس الصدق والأمانة للصف الثاني الأساسي">
             <div class="starter-card-top">
               <span class="starter-icon-box">${SVG_ICONS.gamepad}</span>
               <span style="color:var(--text-tertiary);">${SVG_ICONS.arrowUpLeft}</span>
             </div>
-            <h3>لعبة للسبورة الذكية ونشيد</h3>
-            <p>الصدق والأمانة (إسلامية — ثاني): لعبة بـ 3 مستويات ونشيد تعليمي مشكّل</p>
-          </button>
-
-          <button class="starter-card" type="button" data-starter="جهّزي فيديو تعليمي واختبار مع نموذج الإجابة لدرس قانون أوم والمقاومة الكهربائية للصف الثاني الثانوي">
-            <div class="starter-card-top">
-              <span class="starter-icon-box">${SVG_ICONS.film}</span>
-              <span style="color:var(--text-tertiary);">${SVG_ICONS.arrowUpLeft}</span>
-            </div>
-            <h3>فيديو تعليمي واختبار</h3>
-            <p>قانون أوم (فيزياء — ثاني ثانوي): مونتاج بـ 8 أساليب واختبار ذاتي التصحيح</p>
+            <h3>لعبة صفية للسبورة</h3>
+            <p>أنشطة HTML5 تفاعلية تعمل أوفلاين بـ 3 مستويات للتمايز</p>
           </button>
         </div>
       </div>
     `;
+
+    const mascot = $('mascotStage');
+    if (mascot) {
+      mascot.addEventListener('click', () => {
+        Native.hapticTap('LIGHT');
+        $('composerInput').focus();
+        toast('أنا جاهزة يا أستاذ! اكتب سؤالك أو فكرتك في الأسفل');
+      });
+    }
 
     document.querySelectorAll('.starter-card[data-starter]').forEach((btn) => {
       btn.addEventListener('click', () => sendMessage(btn.getAttribute('data-starter')));
@@ -837,11 +958,8 @@
       if (m.role === 'user') {
         return `
           <div class="msg-row user">
-            <div class="msg-avatar user">أ</div>
-            <div class="msg-bubble">
-              <div class="msg-sender">المعلم · ${m.time || ''}</div>
-              <div>${formatRichText(m.text)}</div>
-            </div>
+            <div class="user-capsule">${formatRichText(m.text)}</div>
+            <span class="user-time">${m.time || ''}</span>
           </div>
         `;
       }
@@ -865,35 +983,47 @@
           }).join('')}</div>`
         : '';
 
-      const modelPillHtml = m.modelUsed ? `<span class="model-used-pill">${escapeHtml(m.modelUsed)}</span>` : '';
-
       const existingTypes = new Set((m.artifacts || []).map((a) => a.type));
-      const allFollowups = [
-        { type: 'animated-pptx', icon: SVG_ICONS.presentation, label: 'أضف عرض PPTX متحرك', prompt: 'الآن أنشئي عرض PowerPoint متحرك بالتتابع لنفس الدرس' },
-        { type: 'interactive-activities', icon: SVG_ICONS.gamepad, label: 'صمّم لعبة للصف', prompt: 'الآن صمّمي لعبة عجلة الحظ التفاعلية لنفس الدرس بـ 3 مستويات' },
-        { type: 'assessment-and-curriculum', icon: SVG_ICONS.checkSquare, label: 'أنشئ اختباراً مع الحل', prompt: 'الآن أنشئ اختباراً وورقة عمل مع نموذج الإجابة لنفس الدرس' },
-        { type: 'voice-and-songs', icon: SVG_ICONS.music, label: 'حوّله لنشيد تعليمي', prompt: 'الآن ألّفي نشيداً تعليمياً موزوناً وتعليقاً صوتياً لنفس الدرس' },
-        { type: 'video-montage', icon: SVG_ICONS.film, label: 'أنشئ فيديو شرح', prompt: 'الآن جهّزي فيديو شرح تعليمي لنفس الدرس' }
-      ].filter((f) => !existingTypes.has(f.type)).slice(0, 3);
+      const allCapChips = [
+        { type: 'lesson-planner', color: 'blue', icon: SVG_ICONS.fileText, label: 'خطة Word (.docx)', prompt: 'حضّري لي خطة درس Word رسمية لنفس الدرس' },
+        { type: 'animated-pptx', color: 'gold', icon: SVG_ICONS.presentation, label: 'عرض PowerPoint (.pptx)', prompt: 'أنشئي عرض PowerPoint متحرك بالتتابع لنفس الدرس' },
+        { type: 'interactive-activities', color: 'green', icon: SVG_ICONS.gamepad, label: 'لعبة صفية (HTML5)', prompt: 'صمّمي لعبة صفية تفاعلية HTML5 بـ 3 مستويات لنفس الدرس' },
+        { type: 'educational-visuals', color: 'rose', icon: SVG_ICONS.image, label: 'إنفوجرافيك بصري', prompt: 'صمّمي إنفوجرافيك بصرياً عالي الدقة لنفس الدرس' }
+      ].filter((c) => !existingTypes.has(c.type));
 
-      const followupsHtml = (mIdx === chat.messages.length - 1 && allFollowups.length)
-        ? `<div class="followup-chips">${allFollowups.map((f) => `<button class="followup-chip" type="button" data-followup="${escapeHtml(f.prompt)}">${f.icon}<span>${f.label}</span></button>`).join('')}</div>`
+      const shouldShowCaps = Boolean(m.showCapabilityChips) && (mIdx === chat.messages.length - 1 || (m.artifacts && m.artifacts.length === 0));
+      const capabilityChipsHtml = (shouldShowCaps && allCapChips.length)
+        ? `<div class="capability-chips">${allCapChips.map((c) => `
+            <button class="capability-chip" type="button" data-fill-prompt="${escapeHtml(c.prompt)}">
+              <span class="cap-dot-icon ${c.color}">${c.icon}</span>
+              <span>${c.label}</span>
+            </button>
+          `).join('')}</div>`
         : '';
 
       return `
         <div class="msg-row sama">
-          <div class="msg-avatar sama"><img src="assets/sama-logo.png" alt="سما AI" /></div>
-          <div class="msg-bubble">
-            <div class="msg-sender"><span>سما AI</span>${modelPillHtml}<span>· ${m.time || ''}</span></div>
+          <div class="sama-editorial-head">
+            <div class="sama-mini-avatar-wrap">
+              <div class="sama-mini-avatar"><img src="assets/sama-mascot.png" alt="سما AI" /></div>
+            </div>
+            <div class="sama-glass-badge">
+              <strong>سما AI</strong>
+              <span>·</span>
+              <span>${escapeHtml(m.modelUsed || 'المحرك المدمج')}</span>
+              ${m.time ? `<span>· ${m.time}</span>` : ''}
+            </div>
+          </div>
+          <div class="sama-editorial-body">
             <div>${formatRichText(m.text)}</div>
             ${artifactsHtml}
-            <div class="msg-action-bar">
+            ${capabilityChipsHtml}
+            <div class="msg-floating-actions">
               <button class="msg-mini-btn" type="button" data-copy-msg="${mIdx}">${SVG_ICONS.copy}<span>نسخ</span></button>
-              <button class="msg-mini-btn" type="button" data-share-msg="${mIdx}">${SVG_ICONS.share}<span>مشاركة</span></button>
               <button class="msg-mini-btn" type="button" data-save-lib-msg="${mIdx}">${SVG_ICONS.bookmark}<span>حفظ في مكتبتي</span></button>
-              <button class="msg-mini-btn" type="button" data-print-msg="${mIdx}">${SVG_ICONS.printer}<span>طباعة</span></button>
+              <button class="msg-mini-btn" type="button" data-share-msg="${mIdx}">${SVG_ICONS.share}<span>مشاركة</span></button>
+              <button class="msg-mini-btn" type="button" data-regen-msg="${mIdx}">${SVG_ICONS.refresh}<span>إعادة توليد</span></button>
             </div>
-            ${followupsHtml}
           </div>
         </div>
       `;
@@ -920,8 +1050,9 @@
     container.querySelectorAll('[data-copy-msg]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const msg = chat.messages[Number(btn.getAttribute('data-copy-msg'))];
-        await Native.shareText({ title: '', text: msg.text });
         if (navigator.clipboard) navigator.clipboard.writeText(msg.text).catch(() => {});
+        else await Native.shareText({ title: '', text: msg.text });
+        Native.hapticTap('LIGHT');
         toast('تم نسخ الرد بنجاح');
       });
     });
@@ -952,18 +1083,45 @@
       });
     });
 
-    container.querySelectorAll('[data-print-msg]').forEach((btn) => {
+    container.querySelectorAll('[data-regen-msg]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        openCanvas('lesson-planner');
-        setTimeout(() => window.print(), 250);
+        regenerateReply(Number(btn.getAttribute('data-regen-msg')));
       });
     });
 
-    container.querySelectorAll('[data-followup]').forEach((btn) => {
-      btn.addEventListener('click', () => sendMessage(btn.getAttribute('data-followup')));
+    container.querySelectorAll('[data-fill-prompt]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const readyPrompt = btn.getAttribute('data-fill-prompt') || '';
+        const input = $('composerInput');
+        input.value = readyPrompt;
+        input.style.height = 'auto';
+        input.style.height = Math.min(112, input.scrollHeight) + 'px';
+        updateSendBtnState();
+        input.focus();
+        Native.hapticTap('LIGHT');
+        toast('تم تعبئة الأمر الجاهز في صندوق الكتابة');
+      });
     });
 
     $('chatScroll').scrollTop = $('chatScroll').scrollHeight;
+  }
+
+  function regenerateReply(samaMsgIdx) {
+    const chat = getActiveChat();
+    if (!chat || !chat.messages[samaMsgIdx]) return;
+    let promptText = '';
+    for (let i = samaMsgIdx - 1; i >= 0; i--) {
+      if (chat.messages[i].role === 'user') {
+        promptText = chat.messages[i].text;
+        break;
+      }
+    }
+    if (!promptText) return;
+    Native.hapticTap('LIGHT');
+    chat.messages.splice(samaMsgIdx, 1);
+    saveConversations();
+    renderChatArea();
+    runAssistantTurn(chat, promptText, 1);
   }
 
   async function quickExportArtifact(art) {
@@ -1006,10 +1164,87 @@
     input.style.overflowY = input.scrollHeight > 112 ? 'auto' : 'hidden';
   }
 
+  function runAssistantTurn(chat, text, variantOffset = 0) {
+    document.body.classList.add('mascot-thinking');
+    const container = $('chatContainer');
+    const typingEl = document.createElement('div');
+    typingEl.className = 'msg-row sama';
+    typingEl.id = 'samaTyping';
+    typingEl.innerHTML = `
+      <div class="sama-editorial-head">
+        <div class="sama-mini-avatar-wrap">
+          <div class="mascot-energy-ring thinking-avatar-ring" aria-hidden="true"></div>
+          <div class="sama-mini-avatar"><img src="assets/sama-mascot.png" alt="سما AI" /></div>
+        </div>
+        <div class="sama-glass-badge">
+          <strong>سما AI</strong>
+          <span>·</span>
+          <span class="thinking-shimmer-text" id="samaTypingLabel">سما تفكّر وتجهّز لك...</span>
+        </div>
+      </div>
+    `;
+    container.appendChild(typingEl);
+    $('chatScroll').scrollTop = $('chatScroll').scrollHeight;
+
+    const historyBefore = chat.messages.slice(0, -1);
+
+    setTimeout(async () => {
+      try {
+        const parsed = parseTeacherPrompt(text);
+        const reply = buildAssistantReply(text, variantOffset);
+        let finalText = reply.text;
+        let modelUsed = 'المحرك المدمج';
+        let switched = false;
+
+        if (aiConfig.provider !== 'builtin') {
+          const updateTyping = (statusMsg) => {
+            const lbl = $('samaTypingLabel');
+            if (lbl) lbl.textContent = statusMsg;
+          };
+          try {
+            const llmRes = await callExternalLlm(text, getContext(), null, updateTyping, parsed, historyBefore);
+            if (llmRes && llmRes.text && llmRes.text.trim()) {
+              modelUsed = llmRes.modelUsed || aiConfig.model;
+              switched = Boolean(llmRes.switched);
+              finalText = llmRes.text.trim();
+            }
+          } catch (err) {
+            modelUsed = 'المحرك المدمج (بديل تلقائي)';
+            switched = true;
+            finalText = reply.text;
+          }
+        }
+
+        chat.messages.push({
+          role: 'sama',
+          text: finalText,
+          artifacts: reply.artifacts,
+          showCapabilityChips: Boolean(reply.showCapabilityChips),
+          modelUsed,
+          switched,
+          time: new Date().toLocaleTimeString('ar-YE', { hour: '2-digit', minute: '2-digit' })
+        });
+        saveConversations();
+      } finally {
+        document.body.classList.remove('mascot-thinking');
+        renderChatArea();
+      }
+    }, 320);
+  }
+
   function sendMessage(rawText) {
     const text = (rawText != null ? rawText : $('composerInput').value).trim();
     if (!text) return;
     Native.hapticTap('LIGHT');
+
+    const sendBtn = $('sendBtn');
+    if (sendBtn) {
+      sendBtn.classList.remove('launching');
+      void sendBtn.offsetWidth;
+      sendBtn.classList.add('launching');
+      setTimeout(() => sendBtn.classList.remove('launching'), 360);
+    }
+
     if (activeTab !== 'chat') switchAppTab('chat');
     $('composerInput').value = '';
     $('composerInput').style.height = 'auto';
@@ -1025,65 +1260,7 @@
     renderSidebarChats();
     renderChatArea();
 
-    const container = $('chatContainer');
-    const typingEl = document.createElement('div');
-    typingEl.className = 'msg-row sama';
-    typingEl.id = 'samaTyping';
-    typingEl.innerHTML = `
-      <div class="msg-avatar sama"><img src="assets/sama-logo.png" alt="سما AI" /></div>
-      <div class="msg-bubble">
-        <div class="thinking-state">
-          <div class="thinking-row">
-            <span class="breathing-dot"></span>
-            <span id="samaTypingLabel">سما AI تحلّل طلبك وتجهّز أدوات الدرس...</span>
-          </div>
-          <div class="shimmer-bar"></div>
-          <div class="shimmer-bar short"></div>
-        </div>
-      </div>
-    `;
-    container.appendChild(typingEl);
-    $('chatScroll').scrollTop = $('chatScroll').scrollHeight;
-
-    const historyBefore = chat.messages.slice(0, -1);
-
-    setTimeout(async () => {
-      const parsed = parseTeacherPrompt(text);
-      const reply = buildAssistantReply(text);
-      let finalText = reply.text;
-      let modelUsed = 'المحرك المدمج';
-      let switched = false;
-
-      if (aiConfig.provider !== 'builtin') {
-        const updateTyping = (statusMsg) => {
-          const lbl = $('samaTypingLabel');
-          if (lbl) lbl.textContent = statusMsg;
-        };
-        try {
-          const llmRes = await callExternalLlm(text, getContext(), null, updateTyping, parsed, historyBefore);
-          if (llmRes && llmRes.text && llmRes.text.trim()) {
-            modelUsed = llmRes.modelUsed || aiConfig.model;
-            switched = Boolean(llmRes.switched);
-            finalText = llmRes.text.trim() + (reply.artifacts.length ? '\n\n---\n**أدوات سما AI الجاهزة للمعاينة والتصدير:**' : '');
-          }
-        } catch (err) {
-          modelUsed = 'المحرك المدمج (بديل تلقائي)';
-          switched = true;
-          finalText = reply.text;
-        }
-      }
-
-      chat.messages.push({
-        role: 'sama',
-        text: finalText,
-        artifacts: reply.artifacts,
-        modelUsed,
-        switched,
-        time: new Date().toLocaleTimeString('ar-YE', { hour: '2-digit', minute: '2-digit' })
-      });
-      saveConversations();
-      renderChatArea();
-    }, 260);
+    runAssistantTurn(chat, text, 0);
   }
 
   // ==================== TAB 2: STUDIO HUB (أدوات المعلم السريعة) ====================
@@ -1728,38 +1905,42 @@
     }
   }
 
-  // ==================== VOICE WAVEFORM, SLIDING PILLS, SHEETS ====================
-  function toggleVoiceDictation() {
+  // ==================== VOICE WAVEFORM, LIVING MASCOT LISTENING, SLIDING PILLS ====================
+  function setListeningState(active) {
     const btn = $('voiceInputBtn');
     const lbl = $('voiceBtnLabel');
+    document.body.classList.toggle('mascot-listening', active);
+    if (btn) btn.classList.toggle('recording', active);
+    if (lbl) lbl.textContent = active ? 'جاري الاستماع...' : 'صوت';
+  }
+
+  function toggleVoiceDictation() {
     if (activeRecognition) {
       try { activeRecognition.stop(); } catch (e) {}
       activeRecognition = null;
-      btn.classList.remove('recording');
-      if (lbl) lbl.textContent = 'صوت';
+      setListeningState(false);
       return;
     }
 
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
-      btn.classList.add('recording');
-      if (lbl) lbl.textContent = 'استماع...';
+      setListeningState(true);
       toast('المتصفح لا يدعم الإملاء الصوتي المباشر — يمكنك الكتابة مباشرة.');
-      setTimeout(() => { btn.classList.remove('recording'); if (lbl) lbl.textContent = 'صوت'; }, 2000);
+      setTimeout(() => setListeningState(false), 2000);
       return;
     }
 
     const rec = new SR();
     activeRecognition = rec;
     rec.lang = 'ar-SA';
-    rec.onstart = () => { btn.classList.add('recording'); if (lbl) lbl.textContent = 'جاري الاستماع...'; };
+    rec.onstart = () => setListeningState(true);
     rec.onresult = (e) => {
       const txt = e.results[0][0].transcript;
       $('composerInput').value = ($('composerInput').value + ' ' + txt).trim();
       updateSendBtnState();
     };
-    rec.onend = () => { activeRecognition = null; btn.classList.remove('recording'); if (lbl) lbl.textContent = 'صوت'; };
-    rec.onerror = () => { activeRecognition = null; btn.classList.remove('recording'); if (lbl) lbl.textContent = 'صوت'; };
+    rec.onend = () => { activeRecognition = null; setListeningState(false); };
+    rec.onerror = () => { activeRecognition = null; setListeningState(false); };
     rec.start();
   }
 
@@ -1992,7 +2173,7 @@
           $('chatSearchInput').focus();
         }
         if (action === 'open-settings') switchAppTab('settings');
-        if (action === 'toggle-theme') applyTheme(!document.body.classList.contains('dark-theme'));
+        if (action === 'toggle-theme') applyTheme(document.body.classList.contains('light-theme'));
       });
     }
 
@@ -2060,9 +2241,9 @@
     $('closeCanvasBtn').onclick = () => $('samaShell').classList.remove('canvas-open');
     $('toggleContextBtn').onclick = () => $('contextDrawer').classList.toggle('open');
     $('toggleThemeBtn').onclick = () => {
-      const nextDark = !document.body.classList.contains('dark-theme');
+      const nextDark = document.body.classList.contains('light-theme');
       applyTheme(nextDark);
-      toast(nextDark ? 'الوضع الليلي الفاخر (Matte Obsidian)' : 'الوضع النهاري العاجي (Warm Alabaster)');
+      toast(nextDark ? 'الوضع الياقوتي الزجاجي (Sapphire Glass)' : 'الوضع النهاري العاجي (Warm Alabaster)');
     };
     $('toggleSmartboardBtn').onclick = () => {
       document.body.classList.toggle('smartboard-mode');

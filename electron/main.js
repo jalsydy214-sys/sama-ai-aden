@@ -39,8 +39,8 @@ function createWindow() {
     minWidth: 360,
     minHeight: 540,
     title: 'سما AI — مدارس سماء عدن الأهلية النموذجية',
-    backgroundColor: '#F9F8F5',
-    icon: path.join(__dirname, '..', 'app', 'assets', 'icon-512.png'),
+    backgroundColor: '#060913',
+    icon: path.join(__dirname, '..', 'app', 'assets', 'sama-mascot.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
