@@ -12,13 +12,15 @@
   const STORAGE_AI = 'sama_ai_provider_v1';
 
   const EXPLABS_MODELS = ['gemini-4-argon', 'gpt-6.2-sol', 'gemini-3.8-flash', 'gpt-6-luna', 'claude-opus-5.5', 'kimi-k3.1-pro', 'minimax-m3-batch'];
+  const MODEL_COOLDOWN_MS = 180000; // 3-minute cooldown for failed/busy models
+  const modelCooldownUntil = {};
 
   const PROVIDER_DEFAULTS = {
     explabs: {
-      model: 'gemini-4-argon',
+      model: 'auto-smart',
       endpoint: 'https://api.experientiallabs.ai/v1/chat/completions',
       needsKey: true,
-      help: 'مزوّد Experiential Labs (https://api.experientiallabs.ai/v1) يدعم النماذج السبعة: gemini-4-argon، gpt-6.2-sol، gemini-3.8-flash، gpt-6-luna، claude-opus-5.5، kimi-k3.1-pro، minimax-m3-batch مع تبديل تلقائي عند الانشغال. أدخل EXPLABS_API_KEY الخاص بك (يُحفظ محلياً فقط).'
+      help: 'الوضع الذكي التلقائي عبر Experiential Labs: تختار سما AI أفضل نموذج من بين الـ 7 نماذج حسب نوع طلبك، وتنتقل خلال ثوانٍ للنموذج التالي عند توقف أي نموذج.'
     },
     builtin: {
       model: '',
@@ -65,18 +67,67 @@
     try { localStorage.setItem(STORAGE_AI, JSON.stringify(aiConfig)); } catch (e) {}
   }
 
-  async function callExternalLlm(promptText, ctx, overrideCfg = null) {
+  // Smart Task-Aware Model Router: chooses best model order per teacher intent + skips cooled-down models first
+  function getSmartModelOrder(promptText, parsed, preferredModel) {
+    const t = String(promptText || '');
+    const tools = parsed?.tools || [];
+    let ranked;
+
+    if (preferredModel && preferredModel !== 'auto-smart' && EXPLABS_MODELS.includes(preferredModel)) {
+      ranked = [preferredModel, ...EXPLABS_MODELS.filter((m) => m !== preferredModel)];
+    } else if (tools.length >= 3 || t.length > 260 || /حزمة|متكامل|شامل|حلل|لخص|كتاب|وحدة/.test(t)) {
+      // Full lesson bundle or long curriculum synthesis
+      ranked = ['gemini-4-argon', 'kimi-k3.1-pro', 'minimax-m3-batch', 'claude-opus-5.5', 'gpt-6.2-sol', 'gpt-6-luna', 'gemini-3.8-flash'];
+    } else if (tools.includes('assessment-and-curriculum') || /رياضيات|فيزياء|كيمياء|معادلة|قانون|مسألة|نسبة|كسور|اختبار|امتحان|أسئلة|حساب/.test(t)) {
+      // STEM / math / logic / assessments
+      ranked = ['gpt-6.2-sol', 'gemini-4-argon', 'kimi-k3.1-pro', 'claude-opus-5.5', 'gpt-6-luna', 'gemini-3.8-flash', 'minimax-m3-batch'];
+    } else if (tools.includes('lesson-planner') || tools.includes('voice-and-songs') || /خطة|تحضير|نشيد|أنشودة|قصة|عربي|نحو|إملاء|بلاغة|إسلامية|تعبير/.test(t)) {
+      // Pedagogical Arabic writing, lesson plans, songs, stories
+      ranked = ['claude-opus-5.5', 'gemini-4-argon', 'gpt-6.2-sol', 'gpt-6-luna', 'kimi-k3.1-pro', 'gemini-3.8-flash', 'minimax-m3-batch'];
+    } else {
+      // Fast natural teacher Q&A, classroom games, slides, quick tweaks
+      ranked = ['gemini-3.8-flash', 'gemini-4-argon', 'gpt-6-luna', 'minimax-m3-batch', 'gpt-6.2-sol', 'claude-opus-5.5', 'kimi-k3.1-pro'];
+    }
+
+    const now = Date.now();
+    const healthy = ranked.filter((m) => (modelCooldownUntil[m] || 0) <= now);
+    const cooling = ranked.filter((m) => (modelCooldownUntil[m] || 0) > now);
+    return [...healthy, ...cooling];
+  }
+
+  async function fetchWithTimeout(url, options, timeoutMs = 12000) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      return await fetch(url, Object.assign({}, options, { signal: ctrl.signal }));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function callExternalLlm(promptText, ctx, overrideCfg = null, onStatus = null, parsed = null, historyMsgs = []) {
     const cfg = overrideCfg || aiConfig;
     if (!cfg || cfg.provider === 'builtin') return null;
     if (PROVIDER_DEFAULTS[cfg.provider]?.needsKey && !cfg.apiKey && !(serverOnline && cfg.provider === 'explabs')) return null;
 
     const systemPrompt = `أنت سما AI، المساعدة الذكية الشاملة لمدارس سماء عدن الأهلية النموذجية وفق المنهج اليمني المعتمد في عدن.
-أجب باللغة العربية الفصحى الواضحة وبأسلوب تربوي منظّم ومختصر يربط الأمثلة ببيئة عدن واليمن ويراعي الفئة العمرية (${ctx.grade}) والفروق الفردية.
-بيانات الدرس الحالية: المادة (${ctx.subject})، الوحدة (${ctx.unit})، الدرس (${ctx.lesson})، الربط البيئي (${ctx.adenContext}).`;
+افهم كلام المعلم بسلاسة سواء كتب بالفصحى أو باللهجة اليمنية اليومية، وأجب بأسلوب واضح ومرتب ومباشر ومفيد للتنفيذ الفوري داخل الصف، مع ربط الأمثلة ببيئة عدن واليمن ومراعاة المرحلة (${ctx.grade}) والفروق الفردية.
+بيانات الدرس النشط: المادة (${ctx.subject})، الصف (${ctx.grade})، الوحدة (${ctx.unit})، الدرس (${ctx.lesson})، الربط البيئي (${ctx.adenContext}).`;
+
+    // Build compact multi-turn history so follow-up questions feel natural like Gemini
+    const recentHistory = (historyMsgs || []).slice(-6).map((m) => ({
+      role: m.role === 'user' ? 'user' : 'assistant',
+      content: String(m.text || '').slice(0, 700)
+    }));
+    const fullMessages = [
+      { role: 'system', content: systemPrompt },
+      ...recentHistory,
+      { role: 'user', content: promptText }
+    ];
 
     const invokeOpenAiCompat = async (modelToUse) => {
       if (serverOnline && (cfg.provider === 'explabs' || cfg.provider === 'openrouter' || cfg.provider === 'groq')) {
-        const proxyRes = await fetch('/api/chat', {
+        const proxyRes = await fetchWithTimeout('/api/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -84,12 +135,9 @@
             endpoint: PROVIDER_DEFAULTS[cfg.provider].endpoint,
             apiKey: cfg.apiKey || '',
             model: modelToUse,
-            messages: [
-              { role: 'system', content: systemPrompt },
-              { role: 'user', content: promptText }
-            ]
+            messages: fullMessages
           })
-        });
+        }, 14000);
         if (!proxyRes.ok) throw new Error(`Proxy HTTP ${proxyRes.status}`);
         const proxyData = await proxyRes.json();
         if (proxyData.error) throw new Error(proxyData.error);
@@ -106,18 +154,15 @@
         headers['X-Title'] = 'Sama AI - Sama Aden Schools';
       }
 
-      const res = await fetch(endpoint, {
+      const res = await fetchWithTimeout(endpoint, {
         method: 'POST',
         headers,
         body: JSON.stringify({
           model: modelToUse,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: promptText }
-          ],
+          messages: fullMessages,
           temperature: 0.7
         })
-      });
+      }, 12000);
       if (!res.ok) throw new Error(`${cfg.provider} (${modelToUse}) HTTP ${res.status}`);
       const data = await res.json();
       return data?.choices?.[0]?.message?.content || null;
@@ -125,37 +170,51 @@
 
     if (cfg.provider === 'gemini') {
       const model = cfg.model || 'gemini-2.5-flash';
+      if (onStatus) onStatus(`✨ جاري الرد عبر ${model}...`);
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
-      const res = await fetch(url, {
+      const res = await fetchWithTimeout(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: 'user', parts: [{ text: promptText }] }]
         })
-      });
+      }, 12000);
       if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
       const data = await res.json();
-      return data?.candidates?.[0]?.content?.parts?.[0]?.text || null;
+      const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      return txt ? { text: txt, modelUsed: model, switched: false } : null;
     }
 
-    // Automatic multi-model failover across Experiential Labs models
+    // Ultra-fast Smart Auto-Routing + Failover across all 7 Experiential Labs models
     if (cfg.provider === 'explabs') {
-      const primary = cfg.model || EXPLABS_MODELS[0];
-      const candidates = [primary, ...EXPLABS_MODELS.filter((m) => m !== primary)];
+      const candidates = getSmartModelOrder(promptText, parsed, cfg.model);
       let lastErr = null;
-      for (const m of candidates) {
+      for (let i = 0; i < candidates.length; i++) {
+        const m = candidates[i];
+        if (onStatus) {
+          onStatus(i === 0
+            ? `✨ سما AI اختارت أفضل نموذج لطلبك: ${m}...`
+            : `⚡ انتقال سريع وتلقائي إلى ${m}...`);
+        }
         try {
           const textOut = await invokeOpenAiCompat(m);
-          if (textOut) return textOut;
+          if (textOut) {
+            delete modelCooldownUntil[m];
+            return { text: textOut, modelUsed: m, switched: i > 0 };
+          }
         } catch (err) {
+          modelCooldownUntil[m] = Date.now() + MODEL_COOLDOWN_MS;
           lastErr = err;
         }
       }
-      throw lastErr || new Error('All Experiential Labs models failed');
+      throw lastErr || new Error('All Experiential Labs models unavailable');
     }
 
-    return invokeOpenAiCompat(cfg.model || PROVIDER_DEFAULTS[cfg.provider].model);
+    const fallbackModel = cfg.model || PROVIDER_DEFAULTS[cfg.provider].model;
+    if (onStatus) onStatus(`✨ جاري الاتصال بـ ${fallbackModel}...`);
+    const out = await invokeOpenAiCompat(fallbackModel);
+    return out ? { text: out, modelUsed: fallbackModel, switched: false } : null;
   }
 
   let serverOnline = false;
@@ -416,9 +475,9 @@
         if (rx.test(t)) { ctxPatch.subject = name; break; }
       }
 
-      // Detect custom lesson title
-      const lessonMatch = t.match(/(?:لدرس|درس|بعنوان|موضوع)\s*[«"']?([^،.\n]+?)(?:[»"']|\s+(?:للصف|الصف|في|مع|وأنشئ|وصمم|وحضّر|$))/);
-      if (lessonMatch && lessonMatch[1] && lessonMatch[1].trim().length >= 3) {
+      // Detect custom lesson title (supports both formal Arabic & natural Yemeni teacher phrasing)
+      const lessonMatch = t.match(/(?:لدرس|درس|بعنوان|موضوع|عن|حول)\s*[«"']?([^،.\n]+?)(?:[»"']|\s+(?:للصف|الصف|في\s+مادة|مع|وأنشئ|وصمم|وحضّر|بسرعة|للعيال|للطلاب|$))/);
+      if (lessonMatch && lessonMatch[1] && lessonMatch[1].trim().length >= 3 && !/^(هذا|الدرس|نفس|فوق|الماضي|الفروق|الطلاب)/.test(lessonMatch[1].trim())) {
         const title = lessonMatch[1].trim();
         ctxPatch.lesson = title;
         ctxPatch.content = `المفهوم الأول في ${title}: تعريف الفكرة الأساسية وأهميتها وفق المنهج اليمني (عدن).\nالمفهوم الثاني في ${title}: أمثلة تطبيقية واضحة من حياة الطالب اليومية.\nالمفهوم الثالث في ${title}: الربط العملي بالبيئة المحلية في عدن واليمن.\nالخلاصة والتطبيق: مهارات التفكير الناقد والاستنتاج في ${title}.`;
@@ -427,22 +486,22 @@
 
     if (Object.keys(ctxPatch).length) setContext(ctxPatch);
 
-    // Detect requested artifacts
+    // Detect requested artifacts (handles natural dialect + formal Arabic)
     let tools = [];
     if (activeMode !== 'auto') {
       if (activeMode === 'bundle') tools = ['lesson-planner', 'animated-pptx', 'interactive-activities', 'assessment-and-curriculum'];
       else tools = [activeMode];
     } else {
-      if (/حزمة|متكاملة|كامل|شامل|كل\s*الأدوات/.test(t)) {
+      if (/حزمة|متكاملة|كامل|شامل|كل\s*الأدوات|كل\s*شي/.test(t)) {
         tools = ['lesson-planner', 'animated-pptx', 'interactive-activities', 'educational-visuals', 'assessment-and-curriculum'];
       } else {
-        if (/خطة|تحضير|وورد|word|docx/i.test(t)) tools.push('lesson-planner');
-        if (/عرض|بوربوينت|شرائح|pptx|تقديمي/i.test(t)) tools.push('animated-pptx');
-        if (/لعبة|نشاط|عجلة|صناديق|سباق|مطابقة|تفاعلي/i.test(t)) tools.push('interactive-activities');
-        if (/صورة|إنفوجرافيك|انفوجرافيك|خريطة\s*مفاهيم|ملصق|بطاقة/i.test(t)) tools.push('educational-visuals');
-        if (/صوت|تعليق|نشيد|أغنية|قصة|tts/i.test(t)) tools.push('voice-and-songs');
-        if (/فيديو|مونتاج|ريلز|شورتس|سبورة\s*بيضاء/i.test(t)) tools.push('video-montage');
-        if (/اختبار|ورقة\s*عمل|أسئلة|تقويم|امتحان|تحليل/i.test(t)) tools.push('assessment-and-curriculum');
+        if (/خطة|تحضير|حضّر|حضر|وورد|word|docx/i.test(t)) tools.push('lesson-planner');
+        if (/عرض|بوربوينت|باوربوينت|شرائح|سلايد|pptx|تقديمي/i.test(t)) tools.push('animated-pptx');
+        if (/لعبة|لعب|نشاط|أنشطة|عجلة|صناديق|سباق|مطابقة|تفاعلي|مسابقة/i.test(t)) tools.push('interactive-activities');
+        if (/صورة|إنفوجرافيك|انفوجرافيك|خريطة\s*مفاهيم|خريطة\s*ذهنية|ملصق|بطاقة|بوستر/i.test(t)) tools.push('educational-visuals');
+        if (/صوت|تعليق|نشيد|أنشودة|أغنية|قصة|حكاية|tts/i.test(t)) tools.push('voice-and-songs');
+        if (/فيديو|مونتاج|ريلز|شورتس|سبورة\s*بيضاء|مقطع/i.test(t)) tools.push('video-montage');
+        if (/اختبار|ورقة\s*عمل|أسئلة|اسئلة|تقويم|امتحان|تحليل|مع\s*الحل|بالحل|نموذج\s*إجابة/i.test(t)) tools.push('assessment-and-curriculum');
       }
     }
 
@@ -632,13 +691,32 @@
           }).join('')}</div>`
         : '';
 
+      const modelPillHtml = m.modelUsed
+        ? `<span class="model-used-pill">${m.switched ? '⚡ ' : '✦ '}${escapeHtml(m.modelUsed)}</span>`
+        : '';
+
+      // Smart 1-click follow-up suggestions based on what hasn't been generated in this message
+      const existingTypes = new Set((m.artifacts || []).map((a) => a.type));
+      const allFollowups = [
+        { type: 'animated-pptx', label: '📊 أضف عرض PPTX متحرك', prompt: 'الآن أنشئي عرض PowerPoint متحرك بالتتابع لنفس الدرس' },
+        { type: 'interactive-activities', label: '🎮 صمّم لعبة للصف', prompt: 'الآن صمّمي لعبة عجلة الحظ التفاعلية لنفس الدرس بـ 3 مستويات' },
+        { type: 'assessment-and-curriculum', label: '📝 أنشئ اختباراً مع الحل', prompt: 'الآن أنشئ اختباراً وورقة عمل مع نموذج الإجابة لنفس الدرس' },
+        { type: 'voice-and-songs', label: '🎵 حوّله لنشيد تعليمي', prompt: 'الآن ألّفي نشيداً تعليمياً موزوناً وتعليقاً صوتياً لنفس الدرس' },
+        { type: 'video-montage', label: '🎬 أنشئ فيديو شرح', prompt: 'الآن جهّزي فيديو شرح تعليمي لنفس الدرس' }
+      ].filter((f) => !existingTypes.has(f.type)).slice(0, 3);
+
+      const followupsHtml = (mIdx === chat.messages.length - 1 && allFollowups.length)
+        ? `<div class="followup-chips">${allFollowups.map((f) => `<button class="followup-chip" data-followup="${escapeHtml(f.prompt)}">${f.label}</button>`).join('')}</div>`
+        : '';
+
       return `
         <div class="msg-row sama">
           <div class="msg-avatar sama"><img src="assets/school-logo.png" alt="سما AI" /></div>
           <div class="msg-bubble">
-            <div class="msg-sender"><span>✦ سما AI</span><span style="color:var(--text-muted);font-weight:600;">• ${m.time || ''}</span></div>
+            <div class="msg-sender"><span>✦ سما AI</span>${modelPillHtml}<span style="color:var(--text-muted);font-weight:600;">• ${m.time || ''}</span></div>
             <div>${formatRichText(m.text)}</div>
             ${artifactsHtml}
+            ${followupsHtml}
           </div>
         </div>
       `;
@@ -661,6 +739,10 @@
         setContext(art.ctx);
         quickExportArtifact(art);
       });
+    });
+
+    container.querySelectorAll('[data-followup]').forEach((btn) => {
+      btn.addEventListener('click', () => sendMessage(btn.getAttribute('data-followup')));
     });
 
     $('chatScroll').scrollTop = $('chatScroll').scrollHeight;
@@ -722,35 +804,52 @@
     typingEl.innerHTML = `
       <div class="msg-avatar sama"><img src="assets/school-logo.png" alt="سما AI" /></div>
       <div class="msg-bubble">
-        <div class="msg-sender">✦ سما AI — مدارس سماء عدن تفكّر وتجهّز أدوات الدرس...</div>
+        <div class="msg-sender" id="samaTypingLabel">✦ سما AI تحلّل طلبك وتختار أفضل نموذج...</div>
         <div class="typing-dots"><span></span><span></span><span></span></div>
       </div>
     `;
     container.appendChild(typingEl);
     $('chatScroll').scrollTop = $('chatScroll').scrollHeight;
 
+    const historyBefore = chat.messages.slice(0, -1);
+
     setTimeout(async () => {
+      const parsed = parseTeacherPrompt(text);
       const reply = buildAssistantReply(text);
       let finalText = reply.text;
+      let modelUsed = 'المحرك المدمج';
+      let switched = false;
+
       if (aiConfig.provider !== 'builtin') {
+        const updateTyping = (statusMsg) => {
+          const lbl = $('samaTypingLabel');
+          if (lbl) lbl.textContent = statusMsg;
+        };
         try {
-          const llmReply = await callExternalLlm(text, getContext());
-          if (llmReply && llmReply.trim()) {
-            finalText = llmReply.trim() + (reply.artifacts.length ? '\n\n---\n✨ **أدوات سما AI الجاهزة للتصدير والمعاينة المباشرة:**' : '');
+          const llmRes = await callExternalLlm(text, getContext(), null, updateTyping, parsed, historyBefore);
+          if (llmRes && llmRes.text && llmRes.text.trim()) {
+            modelUsed = llmRes.modelUsed || aiConfig.model;
+            switched = Boolean(llmRes.switched);
+            finalText = llmRes.text.trim() + (reply.artifacts.length ? '\n\n---\n✨ **أدوات سما AI الجاهزة للمعاينة والتصدير الفوري:**' : '');
           }
         } catch (err) {
-          finalText = `*(ملاحظة: تعذّر الاتصال بالمزوّد الخارجي، فتم التبديل تلقائياً للمحرك المدمج الدائم حتى لا تتوقف سما AI)*\n\n` + reply.text;
+          modelUsed = 'المحرك المدمج (بديل تلقائي)';
+          switched = true;
+          finalText = reply.text;
         }
       }
+
       chat.messages.push({
         role: 'sama',
         text: finalText,
         artifacts: reply.artifacts,
+        modelUsed,
+        switched,
         time: new Date().toLocaleTimeString('ar-YE', { hour: '2-digit', minute: '2-digit' })
       });
       saveConversations();
       renderChatArea();
-    }, 380);
+    }, 260);
   }
 
   // ==================== GEMINI CANVAS SIDE DRAWER ====================
@@ -1125,10 +1224,12 @@
 
     const syncTopbarModel = () => {
       if (!topbarModelSel) return;
-      if (aiConfig.provider === 'explabs' && EXPLABS_MODELS.includes(aiConfig.model)) {
-        topbarModelSel.value = aiConfig.model;
-      } else {
+      if (aiConfig.provider === 'explabs') {
+        topbarModelSel.value = (!aiConfig.model || aiConfig.model === 'auto-smart') ? 'auto-smart' : (EXPLABS_MODELS.includes(aiConfig.model) ? aiConfig.model : 'auto-smart');
+      } else if (aiConfig.provider === 'builtin') {
         topbarModelSel.value = 'builtin';
+      } else {
+        topbarModelSel.value = 'auto-smart';
       }
     };
     syncTopbarModel();
@@ -1139,16 +1240,18 @@
         if (val === 'builtin') {
           aiConfig.provider = 'builtin';
           saveAiConfig();
-          toast('✦ تم التبديل إلى المحرك المدمج الدائم');
+          toast('✦ تم التبديل إلى المحرك المدمج (يعمل دون إنترنت)');
         } else {
           aiConfig.provider = 'explabs';
           aiConfig.model = val;
           saveAiConfig();
           if (!aiConfig.apiKey && !serverOnline) {
-            toast(`🚀 تم اختيار ${val} — أدخل مفتاح EXPLABS_API_KEY من ⚙️ الذكاء الاصطناعي`);
+            toast('✨ تم تفعيل الوضع الذكي — أدخل مفتاح EXPLABS_API_KEY من ⚙️ الذكاء الاصطناعي');
             $('openAiSettingsBtn').click();
           } else {
-            toast(`🚀 تم التبديل السريع إلى النموذج: ${val}`);
+            toast(val === 'auto-smart'
+              ? '✨ تم تفعيل الاختيار الذكي التلقائي لأفضل نموذج لكل طلب!'
+              : `🚀 تم التبديل السريع إلى النموذج: ${val}`);
           }
         }
       };
@@ -1159,14 +1262,14 @@
       const def = PROVIDER_DEFAULTS[p] || PROVIDER_DEFAULTS.builtin;
       $('aiKeyWrap').style.display = def.needsKey ? 'flex' : 'none';
       $('explabsPresetWrap').style.display = p === 'explabs' ? 'flex' : 'none';
-      $('aiModelWrap').style.display = p === 'builtin' ? 'none' : 'flex';
+      $('aiModelWrap').style.display = (p === 'builtin' || p === 'explabs') ? 'none' : 'flex';
       $('aiEndpointWrap').style.display = p === 'ollama' ? 'flex' : 'none';
       if (resetDefaults) {
         modelInput.value = def.model;
         epInput.value = def.endpoint;
       }
       if (p === 'explabs' && explabsPreset) {
-        explabsPreset.value = EXPLABS_MODELS.includes(modelInput.value) ? modelInput.value : 'gemini-3.8-flash';
+        explabsPreset.value = (modelInput.value === 'auto-smart' || EXPLABS_MODELS.includes(modelInput.value)) ? modelInput.value : 'auto-smart';
       }
       helpBox.textContent = def.help;
     };
@@ -1217,11 +1320,11 @@
       testRes.style.color = '#bae8fb';
       testRes.textContent = '⏳ جاري اختبار الاتصال بـ ' + tmpCfg.model + '...';
       try {
-        const reply = await callExternalLlm('قل مرحباً باختصار من سما AI.', getContext(), tmpCfg);
-        if (reply) {
+        const resObj = await callExternalLlm('قل مرحباً باختصار من سما AI.', getContext(), tmpCfg);
+        if (resObj && resObj.text) {
           testRes.style.background = 'rgba(16,185,129,0.18)';
           testRes.style.color = '#6ee7b7';
-          testRes.textContent = '✅ تم الاتصال بنجاح! رد النموذج: ' + reply.slice(0, 100);
+          testRes.textContent = `✅ تم الاتصال بنجاح عبر (${resObj.modelUsed})! الرد: ` + resObj.text.slice(0, 95);
         } else {
           testRes.style.background = 'rgba(247,148,29,0.18)';
           testRes.style.color = '#fde68a';
