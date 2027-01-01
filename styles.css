@@ -821,6 +821,43 @@ body.light-theme .artifact-badge { color: #b91c1c; background: #fee2e2; }
 .artifact-desc { font-size: 0.82rem; color: var(--text-muted); margin: 0; }
 .artifact-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 4px; }
 
+.model-used-pill {
+  font-size: 0.70rem;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(92, 200, 242, 0.16);
+  color: var(--sky-light);
+  border: 1px solid rgba(92, 200, 242, 0.35);
+}
+body.light-theme .model-used-pill { color: #0b63b8; background: #e0f2fe; }
+
+.followup-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-subtle);
+}
+.followup-chip {
+  border: 1px solid var(--border-glow);
+  background: var(--bg-glass);
+  color: var(--text-main);
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-family: var(--font-ar);
+  font-size: 0.79rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.followup-chip:hover {
+  background: linear-gradient(135deg, rgba(11, 99, 184, 0.35), rgba(92, 200, 242, 0.25));
+  border-color: var(--gold);
+  transform: translateY(-1px);
+}
+
 /* ==================== FLOATING 3D COMPOSER ==================== */
 .composer-area { padding: 10px 20px 18px; flex-shrink: 0; }
 
