@@ -11,12 +11,14 @@
   const STORAGE_CTX = 'sama_ai_ctx_v1';
   const STORAGE_AI = 'sama_ai_provider_v1';
 
+  const EXPLABS_MODELS = ['gemini-3.8-flash', 'gpt-6-luna', 'claude-opus-5.5'];
+
   const PROVIDER_DEFAULTS = {
     explabs: {
       model: 'gemini-3.8-flash',
       endpoint: 'https://api.experientiallabs.ai/v1/chat/completions',
       needsKey: true,
-      help: 'مزوّد Experiential Labs (https://api.experientiallabs.ai/v1) مع نموذج gemini-3.8-flash — أدخل مفتاح EXPLABS_API_KEY الخاص بك هنا (أو اضبطه كمتغير بيئة عند التشغيل المحلي).'
+      help: 'مزوّد Experiential Labs (https://api.experientiallabs.ai/v1) يدعم gemini-3.8-flash وgpt-6-luna وclaude-opus-5.5 مع تبديل تلقائي بين النماذج عند الانشغال. أدخل EXPLABS_API_KEY الخاص بك (يُحفظ محلياً فقط).'
     },
     builtin: {
       model: '',
@@ -72,27 +74,54 @@
 أجب باللغة العربية الفصحى الواضحة وبأسلوب تربوي منظّم ومختصر يربط الأمثلة ببيئة عدن واليمن ويراعي الفئة العمرية (${ctx.grade}) والفروق الفردية.
 بيانات الدرس الحالية: المادة (${ctx.subject})، الوحدة (${ctx.unit})، الدرس (${ctx.lesson})، الربط البيئي (${ctx.adenContext}).`;
 
-    // When running via local PowerShell server, proxy OpenAI-compatible calls through /api/chat (supports $env:EXPLABS_API_KEY & avoids CORS)
-    if (serverOnline && (cfg.provider === 'explabs' || cfg.provider === 'openrouter' || cfg.provider === 'groq')) {
-      const proxyRes = await fetch('/api/chat', {
+    const invokeOpenAiCompat = async (modelToUse) => {
+      if (serverOnline && (cfg.provider === 'explabs' || cfg.provider === 'openrouter' || cfg.provider === 'groq')) {
+        const proxyRes = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            provider: cfg.provider,
+            endpoint: PROVIDER_DEFAULTS[cfg.provider].endpoint,
+            apiKey: cfg.apiKey || '',
+            model: modelToUse,
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: promptText }
+            ]
+          })
+        });
+        if (!proxyRes.ok) throw new Error(`Proxy HTTP ${proxyRes.status}`);
+        const proxyData = await proxyRes.json();
+        if (proxyData.error) throw new Error(proxyData.error);
+        return proxyData?.choices?.[0]?.message?.content || null;
+      }
+
+      const endpoint = cfg.provider === 'ollama'
+        ? (cfg.endpoint || PROVIDER_DEFAULTS.ollama.endpoint)
+        : PROVIDER_DEFAULTS[cfg.provider].endpoint;
+      const headers = { 'Content-Type': 'application/json' };
+      if (cfg.apiKey) headers['Authorization'] = `Bearer ${cfg.apiKey}`;
+      if (cfg.provider === 'openrouter') {
+        headers['HTTP-Referer'] = window.location.origin;
+        headers['X-Title'] = 'Sama AI - Sama Aden Schools';
+      }
+
+      const res = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
-          provider: cfg.provider,
-          endpoint: PROVIDER_DEFAULTS[cfg.provider].endpoint,
-          apiKey: cfg.apiKey || '',
-          model: cfg.model || PROVIDER_DEFAULTS[cfg.provider].model,
+          model: modelToUse,
           messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: promptText }
-          ]
+          ],
+          temperature: 0.7
         })
       });
-      if (!proxyRes.ok) throw new Error(`Proxy HTTP ${proxyRes.status}`);
-      const proxyData = await proxyRes.json();
-      if (proxyData.error) throw new Error(proxyData.error);
-      return proxyData?.choices?.[0]?.message?.content || null;
-    }
+      if (!res.ok) throw new Error(`${cfg.provider} (${modelToUse}) HTTP ${res.status}`);
+      const data = await res.json();
+      return data?.choices?.[0]?.message?.content || null;
+    };
 
     if (cfg.provider === 'gemini') {
       const model = cfg.model || 'gemini-2.5-flash';
@@ -110,31 +139,23 @@
       return data?.candidates?.[0]?.content?.parts?.[0]?.text || null;
     }
 
-    const endpoint = cfg.provider === 'ollama'
-      ? (cfg.endpoint || PROVIDER_DEFAULTS.ollama.endpoint)
-      : PROVIDER_DEFAULTS[cfg.provider].endpoint;
-    const headers = { 'Content-Type': 'application/json' };
-    if (cfg.apiKey) headers['Authorization'] = `Bearer ${cfg.apiKey}`;
-    if (cfg.provider === 'openrouter') {
-      headers['HTTP-Referer'] = window.location.origin;
-      headers['X-Title'] = 'Sama AI - Sama Aden Schools';
+    // Automatic multi-model failover across Experiential Labs models
+    if (cfg.provider === 'explabs') {
+      const primary = cfg.model || EXPLABS_MODELS[0];
+      const candidates = [primary, ...EXPLABS_MODELS.filter((m) => m !== primary)];
+      let lastErr = null;
+      for (const m of candidates) {
+        try {
+          const textOut = await invokeOpenAiCompat(m);
+          if (textOut) return textOut;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error('All Experiential Labs models failed');
     }
 
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        model: cfg.model || PROVIDER_DEFAULTS[cfg.provider].model,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: promptText }
-        ],
-        temperature: 0.7
-      })
-    });
-    if (!res.ok) throw new Error(`${cfg.provider} HTTP ${res.status}`);
-    const data = await res.json();
-    return data?.choices?.[0]?.message?.content || null;
+    return invokeOpenAiCompat(cfg.model || PROVIDER_DEFAULTS[cfg.provider].model);
   }
 
   let serverOnline = false;
@@ -1099,19 +1120,62 @@
     const modelInput = $('aiModelInput');
     const epInput = $('aiEndpointInput');
     const helpBox = $('aiProviderHelp');
+    const explabsPreset = $('explabsModelPreset');
+    const topbarModelSel = $('topbarModelSelect');
+
+    const syncTopbarModel = () => {
+      if (!topbarModelSel) return;
+      if (aiConfig.provider === 'explabs' && EXPLABS_MODELS.includes(aiConfig.model)) {
+        topbarModelSel.value = aiConfig.model;
+      } else {
+        topbarModelSel.value = 'builtin';
+      }
+    };
+    syncTopbarModel();
+
+    if (topbarModelSel) {
+      topbarModelSel.onchange = () => {
+        const val = topbarModelSel.value;
+        if (val === 'builtin') {
+          aiConfig.provider = 'builtin';
+          saveAiConfig();
+          toast('✦ تم التبديل إلى المحرك المدمج الدائم');
+        } else {
+          aiConfig.provider = 'explabs';
+          aiConfig.model = val;
+          saveAiConfig();
+          if (!aiConfig.apiKey && !serverOnline) {
+            toast(`🚀 تم اختيار ${val} — أدخل مفتاح EXPLABS_API_KEY من ⚙️ الذكاء الاصطناعي`);
+            $('openAiSettingsBtn').click();
+          } else {
+            toast(`🚀 تم التبديل السريع إلى النموذج: ${val}`);
+          }
+        }
+      };
+    }
 
     const syncUi = (resetDefaults = false) => {
       const p = provSel.value;
       const def = PROVIDER_DEFAULTS[p] || PROVIDER_DEFAULTS.builtin;
       $('aiKeyWrap').style.display = def.needsKey ? 'flex' : 'none';
+      $('explabsPresetWrap').style.display = p === 'explabs' ? 'flex' : 'none';
       $('aiModelWrap').style.display = p === 'builtin' ? 'none' : 'flex';
       $('aiEndpointWrap').style.display = p === 'ollama' ? 'flex' : 'none';
       if (resetDefaults) {
         modelInput.value = def.model;
         epInput.value = def.endpoint;
       }
+      if (p === 'explabs' && explabsPreset) {
+        explabsPreset.value = EXPLABS_MODELS.includes(modelInput.value) ? modelInput.value : 'gemini-3.8-flash';
+      }
       helpBox.textContent = def.help;
     };
+
+    if (explabsPreset) {
+      explabsPreset.onchange = () => {
+        modelInput.value = explabsPreset.value;
+      };
+    }
 
     $('openAiSettingsBtn').onclick = () => {
       provSel.value = aiConfig.provider || 'builtin';
@@ -1127,6 +1191,7 @@
     $('resetAiSettingsBtn').onclick = () => {
       aiConfig = { provider: 'builtin', apiKey: '', model: '', endpoint: '' };
       saveAiConfig();
+      syncTopbarModel();
       provSel.value = 'builtin';
       keyInput.value = '';
       syncUi(true);
@@ -1176,6 +1241,7 @@
         endpoint: epInput.value.trim() || (PROVIDER_DEFAULTS[provSel.value]?.endpoint || '')
       };
       saveAiConfig();
+      syncTopbarModel();
       modal.style.display = 'none';
       toast('✅ تم حفظ إعدادات الذكاء الاصطناعي محلياً بأمان!');
     };
