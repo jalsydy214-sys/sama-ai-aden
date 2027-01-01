@@ -2,6 +2,9 @@ const { app, BrowserWindow, Menu, ipcMain, dialog, Notification, shell } = requi
 const fs = require('fs');
 const path = require('path');
 
+// Lock persistent userData folder name so in-place upgrades NEVER lose chats, skills, or IndexedDB
+app.setName('SamaAI');
+
 const ALLOWED_AI_ENDPOINTS = new Set([
   'https://api.experientiallabs.ai/v1/chat/completions',
   'https://openrouter.ai/api/v1/chat/completions',

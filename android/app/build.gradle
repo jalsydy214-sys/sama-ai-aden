@@ -2,21 +2,60 @@ plugins {
     id 'com.android.application'
 }
 
+// Load persistent signing credentials from android/keystore.properties (or CI env vars)
+// Keeping the EXACT same keystore ensures every new APK installs in-place over older versions!
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file('keystore.properties')
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
+def releaseStoreFilePath = keystoreProps['storeFile'] ?: System.getenv('SAMA_KEYSTORE_PATH')
+def releaseStorePassword = keystoreProps['storePassword'] ?: System.getenv('SAMA_KEYSTORE_PASSWORD')
+def releaseKeyAlias      = keystoreProps['keyAlias'] ?: System.getenv('SAMA_KEY_ALIAS')
+def releaseKeyPassword   = keystoreProps['keyPassword'] ?: System.getenv('SAMA_KEY_PASSWORD')
+def hasReleaseKeystore   = releaseStoreFilePath != null && file(releaseStoreFilePath).exists() && releaseStorePassword && releaseKeyAlias && releaseKeyPassword
+
+// Optional CI run number override so automated builds strictly increase versionCode
+def ciVersionCode = System.getenv('SAMA_VERSION_CODE')
+def baseVersionCode = 3
+def resolvedVersionCode = (ciVersionCode != null && ciVersionCode.isInteger())
+    ? Math.max(baseVersionCode, ciVersionCode.toInteger())
+    : baseVersionCode
+
 android {
     namespace 'com.samaaden.samaai'
     compileSdk 34
 
     defaultConfig {
+        // LOCKED PACKAGE ID — NEVER CHANGE (required for seamless in-place APK upgrades)
         applicationId "com.samaaden.samaai"
         minSdk 23
         targetSdk 34
-        versionCode 1
-        versionName "1.0.0"
+        versionCode resolvedVersionCode
+        versionName "3.0.0"
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseKeystore) {
+                storeFile file(releaseStoreFilePath)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.release
+            } else {
+                // Local dev fallback only; production builds MUST provide keystore.properties
+                signingConfig signingConfigs.debug
+            }
         }
     }
 

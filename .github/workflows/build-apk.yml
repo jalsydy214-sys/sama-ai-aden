@@ -46,11 +46,32 @@ jobs:
         with:
           gradle-version: '8.5'
 
-      - name: Build Android APK
-        run: gradle -p android assembleDebug --no-daemon
+      - name: Decode permanent release keystore (if configured in GitHub Secrets)
+        env:
+          SAMA_KEYSTORE_BASE64: ${{ secrets.SAMA_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$SAMA_KEYSTORE_BASE64" ]; then
+            echo "$SAMA_KEYSTORE_BASE64" | base64 -d > android/sama-release.jks
+            echo "HAS_RELEASE_KEY=true" >> "$GITHUB_ENV"
+          else
+            echo "HAS_RELEASE_KEY=false" >> "$GITHUB_ENV"
+          fi
 
-      - name: Copy APK with clean release name
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk Sama-AI-Aden.apk
+      - name: Build Android APK (Signed Release if keystore present, else Debug)
+        env:
+          SAMA_VERSION_CODE: ${{ github.run_number }}
+          SAMA_KEYSTORE_PATH: ../sama-release.jks
+          SAMA_KEYSTORE_PASSWORD: ${{ secrets.SAMA_KEYSTORE_PASSWORD }}
+          SAMA_KEY_ALIAS: ${{ secrets.SAMA_KEY_ALIAS }}
+          SAMA_KEY_PASSWORD: ${{ secrets.SAMA_KEY_PASSWORD }}
+        run: |
+          if [ "$HAS_RELEASE_KEY" = "true" ]; then
+            gradle -p android assembleRelease --no-daemon
+            cp android/app/build/outputs/apk/release/app-release.apk Sama-AI-Aden.apk
+          else
+            gradle -p android assembleDebug --no-daemon
+            cp android/app/build/outputs/apk/debug/app-debug.apk Sama-AI-Aden.apk
+          fi
 
       - name: Upload APK workflow artifact
         uses: actions/upload-artifact@v4

@@ -8,16 +8,20 @@
     "iosScheme": "capacitor",
     "cleartext": true
   },
+  "ios": {
+    "scheme": "SamaAI",
+    "contentInset": "automatic"
+  },
   "plugins": {
     "StatusBar": {
       "overlaysWebView": false,
-      "style": "LIGHT",
-      "backgroundColor": "#F9F8F5"
+      "style": "DARK",
+      "backgroundColor": "#060913"
     },
     "Keyboard": {
       "resize": "body",
       "resizeOnFullScreen": true,
-      "style": "LIGHT"
+      "style": "DARK"
     }
   }
 }

@@ -1,13 +1,14 @@
-const CACHE_NAME = 'sama-ai-aden-v10';
+const CACHE_VERSION = 'v11';
+const CACHE_NAME = 'sama-ai-aden-' + CACHE_VERSION;
 const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=10',
-  './native_bridge.js?v=10',
-  './storage_db.js?v=10',
-  './zip_builder.js?v=10',
-  './generators.js?v=10',
-  './app.js?v=10',
+  './styles.css?v=11',
+  './native_bridge.js?v=11',
+  './storage_db.js?v=11',
+  './zip_builder.js?v=11',
+  './generators.js?v=11',
+  './app.js?v=11',
   './manifest.json?v=4',
   './manifest.webmanifest',
   './assets/sama-mascot.png',
@@ -26,16 +27,27 @@ self.addEventListener('install', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
+// Delete ONLY outdated static asset caches; NEVER touch IndexedDB or localStorage!
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(
+        keys
+          .filter((k) => k.startsWith('sama-ai-aden-') && k !== CACHE_NAME)
+          .map((k) => caches.delete(k))
+      ))
       .then(() => self.clients.claim())
   );
 });
 
-// Network-First for HTML/CSS/JS (instant updates online + 100% offline fallback),
-// Cache-First for fonts & images.
+// Network-First for HTML/CSS/JS (seamless online updates + 100% offline cache fallback),
+// Cache-First for fonts & static images.
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);

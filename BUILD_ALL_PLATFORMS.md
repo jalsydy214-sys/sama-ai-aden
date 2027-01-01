@@ -1,91 +1,74 @@
-# دليل بناء وتشغيل «سما AI» على جميع المنصات (Web + Android + iOS + Windows + macOS + Linux)
+# دليل البناء والتحديث السلس لجميع المنصات — «سما AI»
+**مدارس سماء عدن الأهلية النموذجية · المنهج اليمني (عدن)**
 
-يعتمد تطبيق **«سما AI»** (مساعد **مدارس سماء عدن الأهلية النموذجية**) على **قاعدة كود موحّدة (Single Codebase)** تعمل أوفلاين بنسبة 100% وتدعم النشر على **الويب، أندرويد، آيفون، ويندوز، ماك، ولينكس**.
+تم تهيئة مشروع **«سما AI»** ليعمل من كود موحّد على **الويب وPWA**، و**أندرويد (APK/AAB)**، و**آيفون (IPA)**، و**الكمبيوتر (Windows / macOS / Linux)** مع دعم كامل لـ **التحديث المباشر فوق النسخة القديمة دون حذف التطبيق أو فقدان بيانات المعلم** (المحادثات، المهارات، والإعدادات).
 
 ---
 
-## 1. المتطلبات الأساسية
-- **Node.js 18+** (لبناء الويب وCapacitor وElectron).
-- **تثبيت الحزم مرة واحدة:**
+## 1. أمر ترقية الإصدار الموحّد (قبل كل إصدار جديد)
+نفّذ هذا الأمر الواحد لرفع رقم الإصدار تلقائياً وتوحيده في كل المنصات (`package.json`، `versionCode`/`versionName` في أندرويد، `Info.plist` وXcode في iOS، `electron-builder`، و`CACHE_VERSION` في Service Worker):
+
 ```bash
-npm install
+npm run bump:version          # ترقية فرعية (3.0.0 -> 3.0.1، وزيادة versionCode بمقدار 1)
+npm run bump:version -- minor # ترقية متوسطة (3.0.0 -> 3.1.0)
+npm run bump:version -- major # ترقية رئيسية (3.0.0 -> 4.0.0)
 ```
 
 ---
 
-## 2. نسخة الويب وتطبيق PWA أوفلاين
-تعمل مباشرة عبر المتصفح على الحاسوب والجوال وتُخزَّن محلياً بواسطة `sw.js` (`Cache-First`):
+## 2. تحديث أندرويد فوق النسخة القديمة دون حذف (Android APK / AAB)
 
+لضمان تثبيت أي ملف `APK` جديد مباشرة فوق النسخة المثبّتة على جوال المعلم دون رسالة **«التطبيق غير مثبّت / تعارض الحزمة»** ودون فقدان المحادثات:
+1. **معرّف الحزمة مقفول دائماً:** `applicationId "com.samaaden.samaai"` في `android/app/build.gradle` و`capacitor.config.json`.
+2. **زيادة `versionCode` تلقائياً** في كل إصدار عبر `npm run bump:version` (وفي GitHub Actions عبر `github.run_number`).
+3. **توقيع رقمي دائم وموحّد (`sama-release.jks`):**
+
+### خطوة لمرة واحدة فقط — إنشاء مفتاح التوقيع الدائم (`sama-release.jks`)
 ```bash
-# التشغيل التطويري المحلي
-npm run dev
-
-# بناء نسخة الإنتاج المتوافقة مع المتصفحات القديمة (Vite Legacy)
+keytool -genkeypair -v \
+  -keystore android/sama-release.jks \
+  -keyalg RSA -keysize 2048 -validity 10000 \
+  -alias sama-aden-release
+```
+1. احتفظ بنسخة آمنة من `android/sama-release.jks` ولا ترفعه أبداً إلى Git (مضاف مسبقاً إلى `.gitignore`).
+2. انسخ `android/keystore.properties.example` إلى `android/keystore.properties` وضع كلمة المرور واسم المفتاح (`sama-aden-release`).
+3. **(اختياري للتوقيع التلقائي في GitHub Actions):** أضف في **Repository Settings → Secrets → Actions**:
+   - `SAMA_KEYSTORE_BASE64`: ناتج تحويل `sama-release.jks` إلى Base64.
+   - `SAMA_KEYSTORE_PASSWORD`، `SAMA_KEY_ALIAS` (`sama-aden-release`)، `SAMA_KEY_PASSWORD`.
+4. لبناء النسخة الموقّعة محلياً:
+```bash
 npm run build:web
-```
-- **الاستضافة السريعة الحالية (Cloudflare Pages):** https://sama-ai-aden.pages.dev
-- **الاستضافة الاحتياطية (GitHub Pages):** https://jalsydy214-sys.github.io/sama-ai-aden/
-
----
-
-## 3. تطبيق الجوال الأصلي (Android & iOS عبر Capacitor)
-
-### أ) بناء نسخة أندرويد (APK / AAB)
-```bash
-# 1. تهيئة منصة أندرويد (مرة واحدة)
-npm run cap:add:android
-
-# 2. مزامنة الكود والإضافات الأصلية (StatusBar, Keyboard, Haptics, Share, Filesystem, App)
 npm run sync:mobile
-
-# 3. فتح المشروع في Android Studio
-npm run cap:open:android
+gradle -p android assembleRelease
 ```
-داخل **Android Studio**:
-- لاستخراج **APK** مباشر للتثبيت: `Build → Build Bundle(s) / APK(s) → Build APK(s)`.
-- للنشر على **Google Play**: `Build → Generate Signed App Bundle / APK → Android App Bundle (AAB)`.
-- كما يتوفر **رابط APK مبني تلقائياً عبر GitHub Actions**:
-  https://github.com/jalsydy214-sys/sama-ai-aden/releases/latest/download/Sama-AI-Aden.apk
 
-### ب) بناء نسخة آيفون وآيباد (iOS `.ipa`) — على جهاز macOS
+---
+
+## 3. تحديث آيفون وآيباد (iOS via Capacitor + Xcode)
+- معرّف الحزمة مقفول دائماً: `PRODUCT_BUNDLE_IDENTIFIER = com.samaaden.samaai`.
+- يتم تحديث `CFBundleShortVersionString` و`CFBundleVersion` تلقائياً عند تشغيل `npm run bump:version`.
 ```bash
-# 1. تهيئة منصة iOS (مرة واحدة)
-npm run cap:add:ios
-
-# 2. مزامنة الملفات والإضافات
+npm run cap:add:ios      # لمرة واحدة على macOS
 npm run sync:mobile
-
-# 3. فتح المشروع في Xcode
-npm run cap:open:ios
+npm run cap:open:ios     # ثم Archive ورفع النسخة في Xcode
 ```
-داخل **Xcode**: حدّد فريق التوقيع (**Signing & Capabilities**)، ثم شغّل على جهاز iPhone متصل أو اختر `Product → Archive` للتصدير إلى TestFlight / App Store.
-*(للتثبيت الفوري على iOS دون Xcode: افتح رابط الويب في **Safari** ← زر **المشاركة** ← **إضافة إلى الشاشة الرئيسية**).*
+- **التثبيت الفوري بدون متجر (iOS PWA):** افتح `https://sama-ai-aden.pages.dev/` في Safari ← اضغط **مشاركة** ← **إضافة إلى الشاشة الرئيسية**.
 
 ---
 
-## 4. برنامج سطح المكتب الأصلي (Windows / macOS / Linux عبر Electron)
-
-يحتوي مجلد `electron/` على عملية رئيسية آمنة (`contextIsolation: true`) مع شريط قوائم عربي، وحفظ أبعاد النافذة، وحفظ الملفات مباشرة للقرص، واختصارات لوحة المفاتيح (`Ctrl/Cmd + N` محادثة جديدة، `Ctrl/Cmd + K` بحث سريع، `Enter` إرسال، و`Shift + Enter` سطر جديد)، والسحب والإفلات (`Drag & Drop`).
-
+## 4. تحديث برنامج الكمبيوتر فوق النسخة القديمة (Windows / macOS / Linux — Electron)
+- معرّف التطبيق مقفول: `build.appId = "com.samaaden.samaai"` و`productName = "Sama AI"`.
+- في **Windows NSIS**: تم تثبيت `guid: "8f3c6a92-4b1e-4d58-9c71-2a6e94d5b301"` وتفعيل `oneClick: true` و`perMachine: false` و`deleteAppDataOnUninstall: false`، بحيث عند تشغيل أي مثبّت `.exe` جديد يتم **التحديث المباشر فوق النسخة القديمة** دون طلب إلغاء التثبيت ودون مسح مجلد `userData` (`SamaAI`) الذي يحفظ المحادثات والمهارات.
 ```bash
-# تشغيل برنامج سطح المكتب للتجربة الفورية
-npm run desktop:dev
-
-# بناء نسخة Windows: مثبّت NSIS (.exe) + نسخة محمولة Portable (.exe) لـ x64 و ia32
-npm run build:win
-
-# بناء نسخة macOS: ملف .dmg معماري مزدوج Universal (Intel + Apple Silicon)
-npm run build:mac
-
-# بناء نسخة Linux: ملف AppImage و .deb
-npm run build:linux
+npm run desktop:dev   # تشغيل للتطوير
+npm run build:win     # مثبّت NSIS (.exe) + نسخة محمولة Portable (.exe)
+npm run build:mac     # نسخة macOS Universal (.dmg)
+npm run build:linux   # AppImage + .deb
 ```
-
-تُحفظ جميع ملفات التثبيت الناتجة داخل المجلد **`dist-desktop/`**.
 
 ---
 
-## 5. النسخ الاحتياطي ونقل البيانات بين جميع المنصات
-من قسم **الإعدادات ← النسخ الاحتياطي ونقل البيانات**:
-- اضغط **«تصدير نسخة احتياطية (JSON)»** لحفظ محادثاتك ومكتبتك المحلية (`IndexedDB`) وإعداداتك.
-- على أي جهاز آخر (أندرويد، آيفون، ويندوز، ماك، أو ويب) اضغط **«استعادة نسخة (JSON)»** لتعود كل بياناتك فوراً.
+## 5. تحديث الويب وPWA فورياً وحماية البيانات (Zero-Uninstall)
+- يستخدم `app/sw.js` متغيّر `CACHE_VERSION` مع `skipWaiting()` و`clients.claim()` لحذف الكاش القديم للأصول الثابتة فقط **دون المساس إطلاقاً بـ `IndexedDB` أو `localStorage`**.
+- عند توفر تحديث جديد يظهر للمعلم إشعار أنيق غير مزعج: **«يتوفر تحديث جديد لـ سما AI — [تحديث الآن]»** لتفعيل النسخة الجديدة بضغطة واحدة.
+- يتحقق `SamaDB.ensureSchemaMigrated()` عند كل تشغيل من `DATA_SCHEMA_VERSION` لترحيل المحادثات القديمة و`activeArtifact` و«مهارات سما» بأمان تام دون فقدان أي بيانات.

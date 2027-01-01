@@ -8,6 +8,8 @@
 (function (global) {
   var DB_NAME = 'SamaAdenTeacherDB';
   var DB_VERSION = 2;
+  var DATA_SCHEMA_VERSION = 3;
+  var LS_SCHEMA_KEY = 'sama_ai_data_schema_version';
 
   var STORE_CHATS = 'conversations';
   var STORE_SKILLS = 'skills';
@@ -245,8 +247,71 @@
   async function deleteItem(id) { return deleteFromStore(STORE_LIB, LS_LIB, id); }
   async function replaceAllItems(items) { return replaceStore(STORE_LIB, LS_LIB, items); }
 
+  // ==================== SAFE NON-DESTRUCTIVE DATA SCHEMA MIGRATION ====================
+  async function ensureSchemaMigrated() {
+    var savedVer = 0;
+    try { savedVer = parseInt(localStorage.getItem(LS_SCHEMA_KEY) || '0', 10) || 0; } catch (e) {}
+    if (savedVer >= DATA_SCHEMA_VERSION) return { migrated: false, version: savedVer };
+
+    // 1. Safely normalize all saved conversations & activeArtifact without EVER deleting data
+    var chats = await listChats();
+    if (chats.length) {
+      var normalizedChats = chats.map(function (c, idx) {
+        var now = Date.now() - idx * 1000;
+        var art = c.activeArtifact || null;
+        if (art && typeof art === 'object') {
+          art = Object.assign({
+            id: art.id || ('art_' + now),
+            version: art.version || 1,
+            type: art.type || 'lesson-planner',
+            title: art.title || (art.ctx && art.ctx.lesson) || 'درس محفوظ'
+          }, art);
+        }
+        return Object.assign({
+          id: c.id || ('chat_' + now),
+          title: c.title || 'محادثة محفوظة',
+          pinned: Boolean(c.pinned),
+          createdAt: typeof c.createdAt === 'number' ? c.createdAt : now,
+          updatedAt: typeof c.updatedAt === 'number' ? c.updatedAt : now,
+          messages: Array.isArray(c.messages) ? c.messages : [],
+          activeArtifact: art,
+          ctx: c.ctx || null
+        }, c, { activeArtifact: art });
+      });
+      await replaceAllChats(normalizedChats);
+    }
+
+    // 2. Safely normalize all saved Sama Skills (keep both trigger/description & instructions/rules synced)
+    var savedSkills = await listSkills();
+    if (savedSkills.length) {
+      var normalizedSkills = savedSkills.map(function (s, idx) {
+        var desc = s.description || s.trigger || '';
+        var rules = s.rules || s.instructions || '';
+        return Object.assign({
+          id: s.id || ('skill_' + (Date.now() - idx * 500)),
+          name: s.name || 'مهارة محفوظة',
+          description: desc,
+          trigger: desc,
+          rules: rules,
+          instructions: rules,
+          formatExample: s.formatExample || '',
+          enabled: s.enabled !== false,
+          source: s.source || 'manual',
+          createdAt: typeof s.createdAt === 'number' ? s.createdAt : Date.now(),
+          updatedAt: typeof s.updatedAt === 'number' ? s.updatedAt : Date.now()
+        }, s, { description: desc, trigger: desc, rules: rules, instructions: rules });
+      });
+      await replaceAllSkills(normalizedSkills);
+    }
+
+    try { localStorage.setItem(LS_SCHEMA_KEY, String(DATA_SCHEMA_VERSION)); } catch (e) {}
+    return { migrated: true, from: savedVer, to: DATA_SCHEMA_VERSION };
+  }
+
   global.SamaDB = {
+    DATA_SCHEMA_VERSION: DATA_SCHEMA_VERSION,
     hasIndexedDB: hasIndexedDB,
+    ensureSchemaMigrated: ensureSchemaMigrated,
     listChats: listChats,
     saveChat: saveChat,
     deleteChat: deleteChat,

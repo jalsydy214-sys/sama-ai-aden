@@ -1,6 +1,7 @@
 {
   "name": "sama-ai-aden",
-  "version": "2.0.0",
+  "version": "3.0.0",
+  "samaVersionCode": 3,
   "private": true,
   "main": "electron/main.js",
   "description": "سما AI — مساعد المعلم الذكي الشامل لمدارس سماء عدن الأهلية النموذجية (Web PWA + Capacitor Android/iOS + Electron Desktop)",
@@ -8,6 +9,7 @@
     "dev": "vite",
     "build:web": "vite build",
     "preview": "vite preview",
+    "bump:version": "node scripts/bump-version.mjs",
     "sync:mobile": "npx cap sync",
     "cap:add:android": "npx cap add android",
     "cap:add:ios": "npx cap add ios",
@@ -39,7 +41,7 @@
   },
   "build": {
     "appId": "com.samaaden.samaai",
-    "productName": "Sama AI - مدارس سماء عدن",
+    "productName": "Sama AI",
     "directories": {
       "output": "dist-desktop"
     },
@@ -56,13 +58,17 @@
       ]
     },
     "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
+      "guid": "8f3c6a92-4b1e-4d58-9c71-2a6e94d5b301",
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "shortcutName": "سما AI"
     },
     "mac": {
       "icon": "app/assets/icon-512.png",
+      "bundleVersion": "3",
       "category": "public.app-category.education",
       "target": [
         { "target": "dmg", "arch": ["universal"] }

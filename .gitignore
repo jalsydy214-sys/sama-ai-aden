@@ -1,0 +1,28 @@
+# Dependencies & Build Artifacts
+node_modules/
+dist/
+dist-desktop/
+*.apk
+*.aab
+*.ipa
+*.exe
+*.dmg
+*.AppImage
+*.deb
+
+# Android Signing Secrets (NEVER commit!)
+android/keystore.properties
+keystore.properties
+*.jks
+*.keystore
+*.p12
+
+# Gradle & IDE Caches
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+.DS_Store
+Thumbs.db
+.env
+.env.local

@@ -367,6 +367,9 @@
   }
 
   async function loadAllData() {
+    if (DB && typeof DB.ensureSchemaMigrated === 'function') {
+      await DB.ensureSchemaMigrated();
+    }
     conversations = await DB.listChats();
     skills = await DB.listSkills();
     if (!conversations.length) {
@@ -2878,7 +2881,42 @@
     }
 
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      let swRefreshing = false;
+      const showPwaUpdateToast = (worker) => {
+        const c = $('toastContainer');
+        if (!c || $('pwaUpdateToast')) return;
+        const el = document.createElement('div');
+        el.id = 'pwaUpdateToast';
+        el.className = 'toast toast-update';
+        el.innerHTML = `<span>يتوفر تحديث جديد لـ سما AI</span><button type="button" class="toast-action-btn" id="pwaReloadNowBtn">تحديث الآن</button>`;
+        c.appendChild(el);
+        $('pwaReloadNowBtn').onclick = () => {
+          if (worker) worker.postMessage({ type: 'SKIP_WAITING' });
+          setTimeout(() => window.location.reload(), 250);
+        };
+      };
+
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          showPwaUpdateToast(reg.waiting);
+        }
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              showPwaUpdateToast(nw);
+            }
+          });
+        });
+        window.addEventListener('focus', () => reg.update().catch(() => {}));
+      }).catch(() => {});
+
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (swRefreshing) return;
+        swRefreshing = true;
+        window.location.reload();
+      });
     }
   }
 
