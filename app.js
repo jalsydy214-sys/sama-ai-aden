@@ -61,11 +61,12 @@
       help: 'مفعّل سحابياً تلقائياً بمفتاحين مشفّرين على خادم الاستضافة (11 نموذجاً مع تبديل فوري) — اترك حقل المفتاح فارغاً لاستخدام مفاتيح السحابة الجاهزة.'
     },
     openrouter: {
-      model: 'meta-llama/llama-3.3-70b-instruct:free',
+      model: 'openrouter/free',
       endpoint: 'https://openrouter.ai/api/v1/chat/completions',
       needsKey: true,
+      optionalOnCloud: true,
       keyUrl: 'https://openrouter.ai/keys',
-      help: 'يوفّر نماذج مفتوحة المصدر مجانية (:free مثل Llama 3.3 وGemma 3 وQwen). اضغط الرابط أعلاه لإنشاء مفتاحك المجاني الرسمي.'
+      help: 'مفعّل سحابياً تلقائياً بمفتاح مشفّر على خادم الاستضافة عبر الموجّه الذكي المجاني (openrouter/free) — اترك الحقل فارغاً لاستخدام مفتاح السحابة الجاهز.'
     },
     gemini: {
       model: 'gemini-2.5-flash',
@@ -2128,12 +2129,22 @@
 
           // Multi-Provider Automatic Cascade:
           // 1) Primary selected provider (Experiential Labs 11 models w/ dual Cloudflare server keys)
-          // 2) Saved secondary keys (Gemini -> Groq -> OpenRouter free models)
-          // 3) Keyless Local Ollama (on localhost / Electron desktop)
-          // 4) Built-in Stateful Offline Engine
+          // 2) OpenRouter Cloud Fallback (encrypted OPENROUTER_API_KEY on Cloudflare server -> 6 open-source models!)
+          // 3) Saved secondary browser keys (Gemini -> Groq)
+          // 4) Keyless Local Ollama (on localhost / Electron desktop)
+          // 5) Built-in Stateful Offline Engine
           const pKeys = aiConfig.providerKeys || {};
           const chain = [aiConfig];
-          ['gemini', 'groq', 'openrouter'].forEach((prov) => {
+          if (aiConfig.provider !== 'openrouter') {
+            chain.push({
+              provider: 'openrouter',
+              apiKey: pKeys.openrouter || '',
+              model: PROVIDER_DEFAULTS.openrouter.model,
+              endpoint: PROVIDER_DEFAULTS.openrouter.endpoint,
+              forceOffline: false
+            });
+          }
+          ['gemini', 'groq'].forEach((prov) => {
             if (prov !== aiConfig.provider && pKeys[prov]) {
               chain.push({ provider: prov, apiKey: pKeys[prov], model: PROVIDER_DEFAULTS[prov].model, endpoint: PROVIDER_DEFAULTS[prov].endpoint, forceOffline: false });
             }
@@ -2735,11 +2746,13 @@
       $('aiKeyWrap').style.display = def.needsKey ? 'flex' : 'none';
       const keyLbl = $('aiKeyLabel');
       if (keyLbl) {
-        keyLbl.textContent = p === 'explabs'
-          ? 'مفتاح مخصّص (اختياري — مفاتيح السحابة مفعّلة مسبقاً)'
+        keyLbl.textContent = (p === 'explabs' || p === 'openrouter')
+          ? 'مفتاح مخصّص (اختياري — مفتاح السحابة مفعّل مسبقاً)'
           : 'مفتاح API (يُحفظ في جهازك فقط كبديل إضافي)';
       }
-      keyInput.placeholder = p === 'explabs' ? 'اتركه فارغاً لاستخدام المفتاحين المشفّرين على السحابة...' : 'أدخل المفتاح هنا...';
+      keyInput.placeholder = (p === 'explabs' || p === 'openrouter')
+        ? 'اتركه فارغاً لاستخدام المفتاح المشفّر على السحابة...'
+        : 'أدخل المفتاح هنا...';
       if (resetDefaults) {
         keyInput.value = pKeys[p] || '';
       }
@@ -2821,30 +2834,34 @@
         testRes.style.display = 'block';
         testRes.style.background = 'var(--bg-glass-subtle)';
         testRes.style.color = 'var(--text-primary)';
-        testRes.innerHTML = 'جاري فحص جميع النماذج الـ 11 بشكل مستقل عبر البوابة السحابية...';
+        testRes.innerHTML = 'جاري فحص جميع النماذج السحابية (11 نموذج Experiential Labs + openrouter/free)...';
         const proxyUrl = (serverOnline && window.location.hostname !== 'jalsydy214-sys.github.io') ? '/api/chat' : CLOUD_PROXY_URL;
-        const results = await Promise.all(EXPLABS_MODELS.map(async (m) => {
+        const targets = [
+          ...EXPLABS_MODELS.map((m) => ({ provider: 'explabs', endpoint: PROVIDER_DEFAULTS.explabs.endpoint, model: m, label: m })),
+          { provider: 'openrouter', endpoint: PROVIDER_DEFAULTS.openrouter.endpoint, model: 'openrouter/free', label: 'openrouter/free' }
+        ];
+        const results = await Promise.all(targets.map(async (item) => {
           const t0 = performance.now();
           try {
             const resp = await fetchWithTimeout(proxyUrl, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                provider: 'explabs',
-                endpoint: PROVIDER_DEFAULTS.explabs.endpoint,
-                apiKey: keyInput.value.trim(),
-                model: m,
+                provider: item.provider,
+                endpoint: item.endpoint,
+                apiKey: provSel.value === item.provider ? keyInput.value.trim() : '',
+                model: item.model,
                 messages: [{ role: 'user', content: 'قل أهلاً في كلمتين فقط' }]
               })
             }, 15000);
             const ms = Math.round(performance.now() - t0);
-            if (!resp.ok) return { model: m, ok: false, ms, snippet: `HTTP ${resp.status}` };
+            if (!resp.ok) return { model: item.label, ok: false, ms, snippet: `HTTP ${resp.status}` };
             const data = await resp.json();
             const txt = data?.choices?.[0]?.message?.content;
-            if (txt) return { model: m, ok: true, ms, snippet: txt.trim().slice(0, 34) };
-            return { model: m, ok: false, ms, snippet: data?.error || 'رد فارغ' };
+            if (txt) return { model: item.label, ok: true, ms, snippet: txt.trim().slice(0, 34) };
+            return { model: item.label, ok: false, ms, snippet: data?.error || 'رد فارغ' };
           } catch (err) {
-            return { model: m, ok: false, ms: Math.round(performance.now() - t0), snippet: String(err.message || 'خطأ').slice(0, 34) };
+            return { model: item.label, ok: false, ms: Math.round(performance.now() - t0), snippet: String(err.message || 'خطأ').slice(0, 34) };
           }
         }));
         const okCount = results.filter((x) => x.ok).length;
