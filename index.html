@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=12" />
+  <link rel="stylesheet" href="styles.css?v=13" />
 </head>
 <body>
   <!-- Ambient Spatial Mascot Wallpaper + Aurora Canvas + 2% Tactile Noise -->
@@ -265,7 +265,10 @@
           </select>
         </div>
         <div class="ctx-field" id="aiKeyWrap">
-          <label for="aiApiKeyInput">مفتاح API (يُحفظ محلياً في جهازك فقط)</label>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <label for="aiApiKeyInput" id="aiKeyLabel">مفتاح API (اختياري — يُحفظ محلياً في جهازك فقط)</label>
+            <a id="getFreeKeyLink" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="display:none;font-size:0.74rem;color:var(--accent-sky);font-weight:700;text-decoration:none;">احصل على مفتاح مجاني رسمي ↗</a>
+          </div>
           <input id="aiApiKeyInput" type="password" dir="ltr" placeholder="أدخل المفتاح هنا..." />
         </div>
         <div class="ctx-field" id="explabsPresetWrap" style="display:none;">
@@ -401,10 +404,10 @@
 
   <div class="toast-container" id="toastContainer"></div>
 
-  <script src="native_bridge.js?v=12"></script>
-  <script src="storage_db.js?v=12"></script>
-  <script src="zip_builder.js?v=12"></script>
-  <script src="generators.js?v=12"></script>
-  <script src="app.js?v=12"></script>
+  <script src="native_bridge.js?v=13"></script>
+  <script src="storage_db.js?v=13"></script>
+  <script src="zip_builder.js?v=13"></script>
+  <script src="generators.js?v=13"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>

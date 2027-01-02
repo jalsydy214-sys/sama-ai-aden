@@ -49,37 +49,44 @@
       model: '',
       endpoint: '',
       needsKey: false,
-      help: 'يعمل المحرك المدمج محلياً ودون إنترنت مع ذاكرة سياقية حية وتطبيق تلقائي لمهارات سما.'
+      keyUrl: '',
+      help: 'يعمل المحرك المدمج محلياً ودون إنترنت أو مفتاح API مع ذاكرة سياقية حية وتطبيق تلقائي لمهارات سما.'
     },
     explabs: {
       model: 'auto-smart',
       endpoint: 'https://api.experientiallabs.ai/v1/chat/completions',
       needsKey: true,
-      help: 'الوضع الذكي التلقائي عبر Experiential Labs: تختار سما AI أفضل نموذج من بين الـ 11 نموذجاً (تضم gemini-4-neon وclaude-sonnet-5.5 وclaude-haiku-5.5 وkimi-k2.6) وتنتقل تلقائياً خلال ثوانٍ عند توقف أي نموذج.'
+      optionalOnCloud: true,
+      keyUrl: '',
+      help: 'مفعّل سحابياً تلقائياً بمفتاحين مشفّرين على خادم الاستضافة (11 نموذجاً مع تبديل فوري) — اترك حقل المفتاح فارغاً لاستخدام مفاتيح السحابة الجاهزة.'
     },
     openrouter: {
       model: 'meta-llama/llama-3.3-70b-instruct:free',
       endpoint: 'https://openrouter.ai/api/v1/chat/completions',
       needsKey: true,
-      help: 'مفتاح مجاني من openrouter.ai/keys لتشغيل نماذج مفتوحة المصدر مثل Llama 3.3 وGemma 3 وQwen.'
+      keyUrl: 'https://openrouter.ai/keys',
+      help: 'يوفّر نماذج مفتوحة المصدر مجانية (:free مثل Llama 3.3 وGemma 3 وQwen). اضغط الرابط أعلاه لإنشاء مفتاحك المجاني الرسمي.'
     },
     gemini: {
       model: 'gemini-2.5-flash',
       endpoint: 'https://generativelanguage.googleapis.com/v1beta/models/',
       needsKey: true,
-      help: 'مفتاح Google Gemini المجاني من aistudio.google.com/apikey — يعمل مباشرة من متصفحك.'
+      keyUrl: 'https://aistudio.google.com/apikey',
+      help: 'مفتاح Google Gemini المجاني الرسمي من Google AI Studio — يُحفظ في متصفحك كخط احتياطي إضافي.'
     },
     groq: {
       model: 'llama-3.3-70b-versatile',
       endpoint: 'https://api.groq.com/openai/v1/chat/completions',
       needsKey: true,
-      help: 'مفتاح Groq المجاني من console.groq.com/keys لتشغيل نماذج Llama بسرعة فائقة.'
+      keyUrl: 'https://console.groq.com/keys',
+      help: 'مفتاح Groq المجاني الرسمي لتشغيل نماذج Llama 3.3 بسرعة فائقة.'
     },
     ollama: {
       model: 'qwen2.5:7b',
       endpoint: 'http://localhost:11434/v1/chat/completions',
       needsKey: false,
-      help: 'اتصل بخادم Ollama أو LM Studio المحلي على جهاز المدرسة دون مفتاح.'
+      keyUrl: 'https://ollama.com/download',
+      help: 'لا يحتاج أي مفتاح API إطلاقاً! يعمل مجاناً 100% بالاتصال ببرنامج Ollama المحلي على جهاز الكمبيوتر (localhost:11434).'
     }
   };
 
@@ -122,7 +129,7 @@
     };
   }
 
-  let aiConfig = { provider: 'explabs', apiKey: '', model: 'auto-smart', endpoint: '', forceOffline: false };
+  let aiConfig = { provider: 'explabs', apiKey: '', providerKeys: {}, model: 'auto-smart', endpoint: '', forceOffline: false };
   let serverOnline = false;
   let serverHasApiKey = false;
   let conversations = [];
@@ -1449,13 +1456,17 @@
 
   // ==================== CLOUD AI ROUTER (ONLINE-FIRST DEFAULT + SILENT 11-MODEL FAILOVER) ====================
   function loadAiConfig() {
-    const defaultOnline = { provider: 'explabs', apiKey: '', model: 'auto-smart', endpoint: '', forceOffline: false };
+    const defaultOnline = { provider: 'explabs', apiKey: '', providerKeys: {}, model: 'auto-smart', endpoint: '', forceOffline: false };
     try {
       const rawV2 = localStorage.getItem(STORAGE_AI);
       if (rawV2) {
         const parsed = JSON.parse(rawV2);
-        aiConfig = Object.assign({}, defaultOnline, parsed);
-        // Never remain stuck on stale builtin unless user explicitly enabled forceOffline
+        aiConfig = Object.assign({}, defaultOnline, parsed, {
+          providerKeys: Object.assign({}, (parsed && parsed.providerKeys) || {})
+        });
+        if (aiConfig.apiKey && aiConfig.provider && !aiConfig.providerKeys[aiConfig.provider]) {
+          aiConfig.providerKeys[aiConfig.provider] = aiConfig.apiKey;
+        }
         if (aiConfig.provider === 'builtin' && !aiConfig.forceOffline) {
           aiConfig.provider = 'explabs';
           aiConfig.model = 'auto-smart';
@@ -2108,19 +2119,44 @@
         let finalText = offlineReply.text;
         let modelUsed = 'المحرك المدمج';
 
-        if (!aiConfig.forceOffline && aiConfig.provider !== 'builtin' && navigator.onLine && !offlineReply.createdSkillId) {
+        if (!aiConfig.forceOffline && aiConfig.provider !== 'builtin' && !offlineReply.createdSkillId) {
           const updateTyping = (statusMsg) => {
             const lbl = $('samaTypingLabel');
             if (lbl) lbl.textContent = statusMsg;
           };
-          try {
-            const chatForLlm = Object.assign({}, chat, { messages: chat.messages.slice(0, -1) });
-            const llmRes = await callExternalLlm(text, chatForLlm, null, updateTyping);
-            if (llmRes && llmRes.text && llmRes.text.trim()) {
-              modelUsed = llmRes.modelUsed || aiConfig.model;
-              finalText = llmRes.text.trim();
+          const chatForLlm = Object.assign({}, chat, { messages: chat.messages.slice(0, -1) });
+
+          // Multi-Provider Automatic Cascade:
+          // 1) Primary selected provider (Experiential Labs 11 models w/ dual Cloudflare server keys)
+          // 2) Saved secondary keys (Gemini -> Groq -> OpenRouter free models)
+          // 3) Keyless Local Ollama (on localhost / Electron desktop)
+          // 4) Built-in Stateful Offline Engine
+          const pKeys = aiConfig.providerKeys || {};
+          const chain = [aiConfig];
+          ['gemini', 'groq', 'openrouter'].forEach((prov) => {
+            if (prov !== aiConfig.provider && pKeys[prov]) {
+              chain.push({ provider: prov, apiKey: pKeys[prov], model: PROVIDER_DEFAULTS[prov].model, endpoint: PROVIDER_DEFAULTS[prov].endpoint, forceOffline: false });
             }
-          } catch (err) {
+          });
+          const isLocalEnv = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' || Boolean(window.SamaElectron);
+          if (isLocalEnv && aiConfig.provider !== 'ollama') {
+            chain.push({ provider: 'ollama', apiKey: '', model: PROVIDER_DEFAULTS.ollama.model, endpoint: PROVIDER_DEFAULTS.ollama.endpoint, forceOffline: false });
+          }
+
+          let succeeded = false;
+          for (const candidateCfg of chain) {
+            if (!navigator.onLine && candidateCfg.provider !== 'ollama') continue;
+            try {
+              const llmRes = await callExternalLlm(text, chatForLlm, candidateCfg, updateTyping);
+              if (llmRes && llmRes.text && llmRes.text.trim()) {
+                modelUsed = llmRes.modelUsed || candidateCfg.model || candidateCfg.provider;
+                finalText = llmRes.text.trim();
+                succeeded = true;
+                break;
+              }
+            } catch (err) {}
+          }
+          if (!succeeded) {
             modelUsed = 'المحرك المدمج (بديل تلقائي)';
             finalText = offlineReply.text;
           }
@@ -2695,7 +2731,29 @@
     const syncUi = (resetDefaults = false) => {
       const p = provSel.value;
       const def = PROVIDER_DEFAULTS[p] || PROVIDER_DEFAULTS.builtin;
+      const pKeys = aiConfig.providerKeys || {};
       $('aiKeyWrap').style.display = def.needsKey ? 'flex' : 'none';
+      const keyLbl = $('aiKeyLabel');
+      if (keyLbl) {
+        keyLbl.textContent = p === 'explabs'
+          ? 'مفتاح مخصّص (اختياري — مفاتيح السحابة مفعّلة مسبقاً)'
+          : 'مفتاح API (يُحفظ في جهازك فقط كبديل إضافي)';
+      }
+      keyInput.placeholder = p === 'explabs' ? 'اتركه فارغاً لاستخدام المفتاحين المشفّرين على السحابة...' : 'أدخل المفتاح هنا...';
+      if (resetDefaults) {
+        keyInput.value = pKeys[p] || '';
+      }
+      const freeLink = $('getFreeKeyLink');
+      if (freeLink) {
+        if (def.keyUrl) {
+          freeLink.href = def.keyUrl;
+          freeLink.textContent = p === 'ollama' ? 'تحميل برنامج Ollama المجاني ↗' : 'احصل على مفتاح مجاني رسمي ↗';
+          freeLink.style.display = 'inline';
+          if (p === 'ollama') $('aiKeyWrap').style.display = 'none';
+        } else {
+          freeLink.style.display = 'none';
+        }
+      }
       $('explabsPresetWrap').style.display = p === 'explabs' ? 'flex' : 'none';
       $('aiModelWrap').style.display = (p === 'builtin' || p === 'explabs') ? 'none' : 'flex';
       $('aiEndpointWrap').style.display = p === 'ollama' ? 'flex' : 'none';
@@ -2831,17 +2889,22 @@
     };
 
     $('saveAiSettingsBtn').onclick = () => {
+      const p = provSel.value;
+      const trimmedKey = keyInput.value.trim();
+      const nextKeys = Object.assign({}, aiConfig.providerKeys || {});
+      if (p && p !== 'builtin' && p !== 'ollama') nextKeys[p] = trimmedKey;
       aiConfig = {
-        provider: provSel.value,
-        apiKey: keyInput.value.trim(),
-        model: modelInput.value.trim() || (PROVIDER_DEFAULTS[provSel.value]?.model || ''),
-        endpoint: epInput.value.trim() || (PROVIDER_DEFAULTS[provSel.value]?.endpoint || ''),
-        forceOffline: provSel.value === 'builtin'
+        provider: p,
+        apiKey: trimmedKey,
+        providerKeys: nextKeys,
+        model: modelInput.value.trim() || (PROVIDER_DEFAULTS[p]?.model || ''),
+        endpoint: epInput.value.trim() || (PROVIDER_DEFAULTS[p]?.endpoint || ''),
+        forceOffline: p === 'builtin'
       };
       saveAiConfig();
       updateEngineStatusPill();
       closeSheet('aiSettingsModal');
-      toast('تم حفظ إعدادات المحرك');
+      toast('تم حفظ إعدادات المحرك وخزنة المفاتيح');
     };
 
     // Compact Settings Sheet (bottom of sidebar drawer)
